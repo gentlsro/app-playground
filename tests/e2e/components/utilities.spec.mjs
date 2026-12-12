@@ -350,6 +350,18 @@ test.describe('Gentl UI Utility Components', () => {
         // Presets render exact handle subsets
         await page.getByTestId('preset-corners').click()
         await expect(box.locator('[data-resize-corner]')).toHaveCount(4)
+        await box.scrollIntoViewIfNeeded()
+        const cornerTargets = await box.evaluate(el => {
+          const { left, right, top, bottom } = el.getBoundingClientRect()
+
+          return [
+            [left + 12, top + 12],
+            [right - 12, top + 12],
+            [left + 12, bottom - 12],
+            [right - 12, bottom - 12],
+          ].map(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-resize-corner]')?.dataset.resizeCorner)
+        })
+        expect(cornerTargets).toEqual(['nw', 'ne', 'sw', 'se'])
 
         await page.getByTestId('preset-edges').click()
         await expect(box.locator('[data-resize-corner]')).toHaveCount(4)

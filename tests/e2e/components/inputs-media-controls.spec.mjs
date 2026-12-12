@@ -84,6 +84,35 @@ async function assertNoUninvitedKeyboardFocus(page, label) {
 }
 
 test.describe('Gentl UI Inputs, Media & Selection Controls', () => {
+  test('choice controls align with the first line at every size', async ({ page }) => {
+    await gotoHydrated(page, '/cs-CZ/components/checkbox')
+    await page.getByPlaceholder('Filter components...').fill('Choice control alignment')
+    await page.getByTestId('sidebar-item-choice-alignment').click()
+    await expect(page).toHaveURL(/\/cs-CZ\/components\/choice-alignment$/)
+
+    const controls = page.getByTestId('choice-alignment').locator('[data-slot="checkbox"], [data-slot="radio"], [data-slot="toggle"]')
+    await expect(controls).toHaveCount(24)
+    const metrics = await controls.evaluateAll(elements => elements.map(control => {
+      const indicator = control.querySelector('[data-slot="box"], [data-slot="control"], [data-slot="track"]').getBoundingClientRect()
+      const label = control.querySelector('[data-slot="label"]')
+      const rect = label.getBoundingClientRect()
+      const style = getComputedStyle(label)
+      const lineHeight = Number.parseFloat(style.lineHeight)
+      const paddingTop = Number.parseFloat(style.paddingTop)
+      const firstLineCenter = rect.top + paddingTop + lineHeight / 2
+
+      return {
+        offset: indicator.top + indicator.height / 2 - firstLineCenter,
+        wraps: rect.height - paddingTop - Number.parseFloat(style.paddingBottom) > lineHeight + 1,
+      }
+    }))
+
+    expect(metrics.filter(metric => metric.wraps)).toHaveLength(12)
+    for (const { offset } of metrics) {
+      expect(Math.abs(offset)).toBeLessThan(1)
+    }
+  })
+
   // =========================================================================
   // 1. Checkbox
   // =========================================================================

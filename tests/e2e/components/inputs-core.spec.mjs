@@ -839,6 +839,9 @@ test.describe('Core Inputs & Form Components', () => {
       await expect(wrapper).toHaveAttribute('data-layout', 'label-inside')
       await expect(wrapper).toHaveAttribute('data-required', 'true')
       await expect(wrapper.locator('[data-slot="marker"]')).toBeVisible()
+      const border = await wrapper.locator('[data-slot="border"]').boundingBox()
+      const prepend = await wrapper.locator('[data-slot="prepend"] > span').boundingBox()
+      expect(prepend.y + prepend.height / 2).toBeCloseTo(border.y + border.height / 2, 0)
 
       // Error state
       await page.getByTestId('preset-error').click()
@@ -848,7 +851,18 @@ test.describe('Core Inputs & Form Components', () => {
 
       // Loading state
       await page.getByTestId('preset-loading').click()
-      await expect(wrapper.locator('[data-slot="loading"] .loading')).toBeVisible()
+      const loader = wrapper.locator('[data-slot="loading"] .loading')
+      await expect(loader).toBeVisible()
+      const [loadingBorder, spinner] = await Promise.all([
+        wrapper.locator('[data-slot="border"]').boundingBox(),
+        loader.boundingBox(),
+      ])
+      expect(loadingBorder.x + loadingBorder.width - spinner.x - spinner.width).toBeGreaterThanOrEqual(8)
+
+      await page.getByTestId('preset-label-hint').click()
+      const hintText = 'Use the address that should receive account notifications.'
+      await wrapper.getByRole('button', { name: hintText }).focus()
+      await expect(page.getByRole('tooltip').filter({ hasText: hintText })).toBeVisible()
 
       // Cell variant keeps p-0 & ring-0
       await page.getByTestId('preset-cell').click()

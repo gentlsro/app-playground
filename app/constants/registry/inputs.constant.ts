@@ -271,6 +271,18 @@ export const INPUTS_COMPONENTS: PlaygroundComponentMeta[] = [
     related: ['file-input', 'chip-input'],
   },
   {
+    id: 'choice-alignment',
+    name: 'Choice control alignment',
+    tag: '<Checkbox /> · <Radio /> · <Toggle />',
+    category: 'inputs',
+    categoryLabel: 'Inputs & Forms',
+    path: '/components/choice-alignment',
+    description: 'Compare how each control lines up with single-line and wrapped labels at all four sizes.',
+    icon: 'i-lucide:circle-dot',
+    keywords: ['checkbox', 'radio', 'toggle', 'vertical alignment', 'wrapped labels', 'size'],
+    related: ['checkbox', 'radio', 'toggle'],
+  },
+  {
     id: 'input-wrapper',
     name: 'InputWrapper',
     tag: '<InputWrapper />',

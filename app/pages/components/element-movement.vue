@@ -391,6 +391,7 @@ function resetCanvasLayout() {
         >
           <ElementResize
             v-model:dimensions="dimensions"
+            class="movement-resize"
             :handles="activeHandles"
             :constrain-to-page="state.constrainToPage"
             :limits
@@ -596,6 +597,25 @@ function resetCanvasLayout() {
   border: 1px solid var(--color-primary-line);
   background-color: var(--color-surface);
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+
+.movement-resize
+  :deep(
+    [data-resize-corner]:is(
+        [data-resize-corner='nw'],
+        [data-resize-corner='ne'],
+        [data-resize-corner='sw'],
+        [data-resize-corner='se']
+      )::after
+  ) {
+  position: absolute;
+  inset: 0;
+  width: 0.25rem;
+  height: 0.25rem;
+  margin: auto;
+  border-radius: 50%;
+  background-color: var(--color-primary-ink);
+  content: '';
 }
 
 .move-handle {

@@ -25,7 +25,33 @@ onMounted(() => {
 const isIsolated = computed(() => route.query.isolated === 'true')
 
 const activeComponent = computed(() => getPlaygroundComponentByPath(route.path))
-const activeComponentId = computed(() => activeComponent.value?.id)
+
+type NavigationItem = PlaygroundComponentMeta & { preset?: string }
+
+const navigationPresets: Record<string, { preset: string, name: string }[]> = {
+  'input-wrapper': [
+    { preset: 'label-inside', name: 'InputWrapper · Label inside' },
+    { preset: 'loading', name: 'InputWrapper · Loading' },
+    { preset: 'label-hint', name: 'InputWrapper · Label hint' },
+  ],
+  'element-movement': [{ preset: 'corners', name: 'ElementMovement · Corner handles' }],
+}
+
+const navigationItems: NavigationItem[] = PLAYGROUND_COMPONENTS.flatMap(component => [
+  component,
+  ...(navigationPresets[component.id] ?? []).map(variant => ({
+    ...component,
+    ...variant,
+    id: `${component.id}-${variant.preset}`,
+  })),
+])
+
+const activeComponentId = computed(() => {
+  const component = activeComponent.value
+  const variant = navigationItems.find(item => item.path === component?.path && item.preset === route.query.preset)
+
+  return variant?.id ?? component?.id
+})
 
 const groupBy = [
   new GroupItem<PlaygroundComponentMeta>({
@@ -45,14 +71,15 @@ const searchConfig = {
   },
 }
 
-function handleSelectItem(row: { ref?: PlaygroundComponentMeta }) {
+function handleSelectItem(row: { ref?: NavigationItem }) {
   const target = row.ref
   if (isNil(target)) {
     return
   }
 
   navigationOpen.value = false
-  void navigateTo(localePath({ path: target.path }))
+  const query = target.preset ? { preset: target.preset } : undefined
+  void navigateTo(localePath({ path: target.path, query }))
 }
 
 watch(() => route.fullPath, () => {
@@ -131,7 +158,7 @@ watch(() => route.fullPath, () => {
         <List
           v-model:search="search"
           list-id="playground-sidebar-list"
-          :items="PLAYGROUND_COMPONENTS"
+          :items="navigationItems"
           :group-by
           :selection="activeComponentId"
           :selection-config="{ enabled: true, emitKey: true }"

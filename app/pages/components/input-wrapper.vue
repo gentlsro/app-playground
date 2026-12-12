@@ -6,6 +6,7 @@ type InputWrapperState = {
   label: string
   placeholder: string
   hint: string
+  showLabelHint: boolean
   errorText: string
   size: 'xs' | 'sm' | 'md' | 'lg'
   layout: 'regular' | 'inline' | 'label-inside'
@@ -25,12 +26,14 @@ useHead({ title: meta.name })
 
 const inputId = useId()
 const INITIAL_VALUE = 'hello@gentl.io'
+const LABEL_HINT = 'Use the address that should receive account notifications.'
 const rawValue = ref(INITIAL_VALUE)
 
 const defaults: InputWrapperState = {
   label: 'Custom wrapped input',
   placeholder: 'Type something...',
   hint: '',
+  showLabelHint: false,
   errorText: '',
   size: 'md',
   layout: 'regular',
@@ -86,6 +89,15 @@ const presets: PlaygroundPreset<InputWrapperState>[] = [
     },
   },
   {
+    id: 'label-hint',
+    label: 'Label hint',
+    props: {
+      label: 'Notification email',
+      hint: 'We’ll send account updates to this address.',
+      showLabelHint: true,
+    },
+  },
+  {
     id: 'error',
     label: 'Validation error',
     props: {
@@ -134,6 +146,12 @@ const controls: PlaygroundControl<InputWrapperState>[] = [
   { key: 'label', type: 'text' },
   { key: 'placeholder', type: 'text' },
   { key: 'hint', type: 'text' },
+  {
+    key: 'showLabelHint',
+    type: 'boolean',
+    label: 'Label hint',
+    snippetAttribute: `:label-hint="{ label: '${LABEL_HINT}' }"`,
+  },
   { key: 'errorText', type: 'text', label: 'error' },
   {
     key: 'size',
@@ -271,6 +289,7 @@ function resetTableRows() {
         :label="state.label || undefined"
         :placeholder="state.placeholder"
         :hint="state.hint || undefined"
+        :label-hint="state.showLabelHint ? { label: LABEL_HINT } : undefined"
         :errors="state.errorText ? [state.errorText] : undefined"
         :error-visible="true"
         :error-takes-space="true"
