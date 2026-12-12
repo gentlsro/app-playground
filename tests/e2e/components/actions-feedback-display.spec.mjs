@@ -753,7 +753,7 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
       try {
         const expectedAnimations = [
           { variant: 'wave', target: 'after', pattern: /skeleton-wave/ },
-          { variant: 'blink', target: 'after', pattern: /skeleton-fade/ },
+          { variant: 'blink', target: 'self', pattern: /skeleton-fade/ },
           { variant: 'pulse', target: 'self', pattern: /skeleton-pulse/ },
         ]
 
