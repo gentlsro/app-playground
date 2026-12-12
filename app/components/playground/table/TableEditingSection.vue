@@ -104,18 +104,31 @@ const simulateError = ref(false)
 const multiDetail = ref(true)
 const expandedKeys = ref<Array<string | number>>([1])
 const tableRef = useTemplateRef<TableExpose>('tableRef')
+const saving = computed(() => {
+  const store = tableRef.value?.store()
+
+  return store?.isSavingRow.value || store?.hasPendingSaves.value
+})
+const editing = computed(() => saving.value || tableRef.value?.store().isEditingCell.value)
 
 const saveCount = ref(0)
 const cancelCount = ref(0)
-const lastEvent = ref('Double-click a cell (Cell mode) or click the row edit icon (Row mode)')
+const lastEvent = ref('In Cell mode, double-click or press F2 to edit. Click another cell or press Enter to save. Esc cancels.')
 
 const detailAttempts = new Map<number, number>()
 
-function recordCellSave(row: EditableEmployee, field: string) {
-  saveCount.value += 1
-  lastEvent.value = `Saved ${field} on #${row.id} (${row.name})`
+async function saveCell(row: EditableEmployee) {
+  await new Promise(resolve => setTimeout(resolve, 150))
+  if (simulateError.value) {
+    throw new Error('Simulated validation error: server rejected cell save')
+  }
 
   return row
+}
+
+function recordCellSave(row: IItem, column: TableColumn) {
+  saveCount.value += 1
+  lastEvent.value = `Saved ${column.field} on #${row.id} (${row.name})`
 }
 
 const columns = computed<TableColumn<EditableEmployee>[]>(() => [
@@ -135,7 +148,8 @@ const columns = computed<TableColumn<EditableEmployee>[]>(() => [
     editComponent: {
       component: markRaw(TextInput),
       props: { size: 'sm' },
-      onSave: row => recordCellSave(row as EditableEmployee, 'name'),
+      onSave: saveCell,
+      onSaved: recordCellSave,
     },
   }),
   new TableColumn<EditableEmployee>({
@@ -153,7 +167,8 @@ const columns = computed<TableColumn<EditableEmployee>[]>(() => [
         noSearch: true,
         size: 'sm',
       },
-      onSave: row => recordCellSave(row as EditableEmployee, 'department'),
+      onSave: saveCell,
+      onSaved: recordCellSave,
     },
   }),
   new TableColumn<EditableEmployee>({
@@ -164,7 +179,8 @@ const columns = computed<TableColumn<EditableEmployee>[]>(() => [
     editComponent: {
       component: markRaw(TextInput),
       props: { size: 'sm' },
-      onSave: row => recordCellSave(row as EditableEmployee, 'role'),
+      onSave: saveCell,
+      onSaved: recordCellSave,
     },
   }),
   new TableColumn<EditableEmployee>({
@@ -175,7 +191,8 @@ const columns = computed<TableColumn<EditableEmployee>[]>(() => [
     editComponent: {
       component: markRaw(NumberInput),
       props: { size: 'sm', step: 1000 },
-      onSave: row => recordCellSave(row as EditableEmployee, 'salary'),
+      onSave: saveCell,
+      onSaved: recordCellSave,
     },
   }),
   new TableColumn<EditableEmployee>({
@@ -183,6 +200,10 @@ const columns = computed<TableColumn<EditableEmployee>[]>(() => [
     label: 'Active',
     dataType: 'boolean',
     width: '95px',
+    editComponent: {
+      onSave: saveCell,
+      onSaved: recordCellSave,
+    },
   }),
 ])
 
@@ -191,7 +212,7 @@ const editableConfig = computed(() => ({
 }))
 
 const rowEdit: ITableRowEdit = {
-  onSave: async ({ row, changedFields }) => {
+  onSave: async ({ row }) => {
     await new Promise(resolve => setTimeout(resolve, 250))
 
     if (simulateError.value) {
@@ -204,12 +225,11 @@ const rowEdit: ITableRowEdit = {
       name: String(employee.name ?? '').trim() || 'Unnamed',
     }
 
-    saveCount.value += 1
-    lastEvent.value = changedFields.length
-      ? `Saved row #${updated.id} (changed: ${changedFields.join(', ')})`
-      : `Saved row #${updated.id} (no field changes)`
-
     return updated
+  },
+  onSaved: row => {
+    saveCount.value += 1
+    lastEvent.value = `Saved row #${row.id} (${row.name})`
   },
   onCancel: row => {
     cancelCount.value += 1
@@ -256,7 +276,11 @@ const rowDetailConfig = computed<ITableRowDetailConfig>(() => ({
 }))
 
 function handleResetData() {
-  tableRef.value?.cancelEdit()
+  if (tableRef.value?.cancelEdit() === false) {
+    return
+  }
+  const store = tableRef.value?.store()
+  store?.failedCellSaves.value.forEach(store.discardCellDraft)
   rows.value = createInitialRows()
   saveCount.value = 0
   cancelCount.value = 0
@@ -275,6 +299,7 @@ function handleResetData() {
           no-uppercase
           label="Full-row edit mode"
           :outlined="editMode !== 'row'"
+          :disabled="editing"
           @click="editMode = 'row'"
         />
         <Btn
@@ -282,6 +307,7 @@ function handleResetData() {
           no-uppercase
           label="Single-cell edit mode"
           :outlined="editMode !== 'cell'"
+          :disabled="editing"
           @click="editMode = 'cell'"
         />
         <Btn
@@ -304,6 +330,7 @@ function handleResetData() {
           outlined
           icon="i-lucide:rotate-ccw"
           label="Reset rows"
+          :disabled="saving"
           @click="handleResetData"
         />
       </div>
@@ -311,7 +338,7 @@ function handleResetData() {
       <div class="section-toggles">
         <Toggle
           v-model="simulateError"
-          label="Simulate row save error"
+          label="Simulate save error"
           size="sm"
         />
         <Toggle
