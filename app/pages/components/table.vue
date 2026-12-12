@@ -410,7 +410,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
       <PlaygroundSection
         id="filtering"
         title="Filtering & QueryBuilder"
-        description="Column header filters with distinct value pickers, search, filter chips, and an interactive QueryBuilder / QueryBuilderInline bar evaluated live."
+        description="Pin a column filter to keep it here. Try a salary band or a start date, then show filter details to edit the conditions."
       >
         <TableFilteringSection />
       </PlaygroundSection>

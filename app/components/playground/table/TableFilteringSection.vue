@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tableSerializeFilters } from '#layers/ui/app/components/Table/functions/table-serialize-filters'
 import { ComparatorEnum } from '$comparatorEnum'
 
 type DirectoryRow = {
@@ -43,7 +44,38 @@ const directoryRows: DirectoryRow[] = Array.from({ length: 48 }, (_, index) => {
   }
 })
 
-const columns: TableColumn<DirectoryRow>[] = [
+// Simulate different API responses against the same directory and filter context.
+const route = useRoute()
+const rangeMode = computed(() => route.query.range ?? 'values')
+const rangeModes = { values: 'Values', histogram: 'Histogram', bounds: 'Bounds', presets: 'Presets', manual: 'Manual' }
+
+const salaryRange: TableColumn<DirectoryRow>['getRangeValues'] = ({ search, queryBuilder, columnFilters }) => {
+  const rows = matchingRows(search, queryBuilder)
+  const values = filterData(rows, columnFilters).map(row => row.salary)
+  if (!values.length || (rangeMode.value !== 'bounds' && rangeMode.value !== 'histogram')) {
+    return values
+  }
+
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  if (rangeMode.value === 'bounds' || min === max) {
+    return { min, max }
+  }
+
+  const width = (max - min) / 16
+  const histogram = Array.from({ length: 16 }, (_, index) => ({
+    from: min + index * width,
+    to: min + (index + 1) * width,
+    count: 0,
+  }))
+  for (const value of values) {
+    histogram[Math.min(15, Math.floor((value - min) / width))]!.count++
+  }
+
+  return { min, max, count: values.length, histogram }
+}
+
+const columns = computed<TableColumn<DirectoryRow>[]>(() => [
   new TableColumn<DirectoryRow>({
     field: 'name',
     label: 'Name',
@@ -81,12 +113,26 @@ const columns: TableColumn<DirectoryRow>[] = [
     field: 'salary',
     label: 'Salary',
     dataType: 'currency',
+    filterComponentProps: { currency: '$', currencyPosition: 'prepend' },
+    quickFilterRanges: rangeMode.value === 'manual' || rangeMode.value === 'bounds'
+      ? undefined
+      : [
+          { label: '≤ $110k', to: 110000 },
+          { label: '$110k – $140k', from: 110000, to: 140000 },
+          { label: '≥ $140k', from: 140000 },
+        ],
+    getRangeValues: rangeMode.value === 'manual' || rangeMode.value === 'presets' ? undefined : salaryRange,
     width: '130px',
   }),
   new TableColumn<DirectoryRow>({
     field: 'started',
     label: 'Started',
     dataType: 'date',
+    quickFilterRanges: [2023, 2024, 2025].map(year => ({
+      label: String(year),
+      from: `${year}-01-01`,
+      to: `${year}-12-31`,
+    })),
     width: '125px',
   }),
   new TableColumn<DirectoryRow>({
@@ -95,51 +141,32 @@ const columns: TableColumn<DirectoryRow>[] = [
     dataType: 'boolean',
     width: '95px',
   }),
-]
-
-const features: TableFeature[] = [
-  'search',
-  'queryBuilder',
-  'queryBuilderDialog',
-  'filterChips',
-  'sorting',
-]
-
-const search = ref('')
-const queryBuilder = ref<IQueryBuilderRow[]>([
-  {
-    id: 'filter-root',
-    path: '0',
-    isGroup: true,
-    condition: 'AND',
-    children: [
-      {
-        id: 'filter-active',
-        path: '0.children.0',
-        field: 'active',
-        filterField: 'active',
-        comparator: ComparatorEnum.IS,
-        value: true,
-        dataType: 'boolean',
-      },
-      {
-        id: 'filter-salary',
-        path: '0.children.1',
-        field: 'salary',
-        filterField: 'salary',
-        comparator: ComparatorEnum.GREATER_THAN_OR_EQUAL,
-        value: 115000,
-        dataType: 'currency',
-      },
-    ],
-  },
 ])
 
+const showDetails = ref(false)
+const features = computed<TableFeature[]>(() => [
+  'search',
+  'queryBuilderDialog',
+  'quickFilters',
+  'layouts',
+  'sorting',
+  ...showDetails.value ? ['queryBuilder', 'filterChips'] as const : [],
+])
+
+const quickFilters = ref<readonly string[]>(['department', 'city', 'salary', 'started', 'active'])
+const search = ref('')
+const presets = ['high-active', 'eng-design', 'recent-non-ops', 'all'] as const
+type Preset = typeof presets[number]
+const queryBuilder = ref<IQueryBuilderRow[]>(presetConditions('high-active'))
 const matchedCount = ref(directoryRows.length)
-const activePreset = ref<'high-active' | 'eng-design' | 'recent-non-ops' | 'all'>('high-active')
+const activePreset = computed(() => {
+  const conditions = tableSerializeFilters(queryBuilder.value)
+
+  return presets.find(preset => tableSerializeFilters(presetConditions(preset)) === conditions)
+})
 
 const { handleLocalFetch } = useTableDataClient()
-const { handleFilter } = useFiltering()
+const { handleFilter, filterData } = useFiltering()
 
 function isQueryGroup(row: IQueryBuilderRow): row is IQueryBuilderGroup {
   return 'isGroup' in row && row.isGroup === true
@@ -201,29 +228,34 @@ function matchesQueryBuilder(row: DirectoryRow, nodes: IQueryBuilderRow[]) {
   return nodes.every(node => matchesQueryRow(row, node))
 }
 
-async function loadFilteredData(payload: ITableFetchPayload) {
-  const query = payload.tableData.search?.trim().toLowerCase()
-  const qbNodes = payload.tableData.queryBuilder ?? []
+function matchingRows(search: string, qbNodes: IQueryBuilderRow[]) {
+  const query = search?.trim().toLowerCase()
 
-  const narrowed = directoryRows.filter(row => {
+  return directoryRows.filter(row => {
     const matchesSearch = !query || [row.name, row.department, row.city, row.role]
       .some(value => value.toLowerCase().includes(query))
 
     return matchesSearch && matchesQueryBuilder(row, qbNodes)
   })
+}
 
+async function loadFilteredData(payload: ITableFetchPayload) {
+  const { search, queryBuilder } = payload.tableData
+  const narrowed = matchingRows(search, queryBuilder ?? [])
   const result = await handleLocalFetch(narrowed, payload)
   matchedCount.value = result.count ?? result.data.length
 
   return result
 }
 
-function applyQuickFilter(preset: 'high-active' | 'eng-design' | 'recent-non-ops' | 'all') {
-  activePreset.value = preset
+function applyQuickFilter(preset: Preset) {
   search.value = ''
+  queryBuilder.value = presetConditions(preset)
+}
 
+function presetConditions(preset: Preset): IQueryBuilderRow[] {
   if (preset === 'all') {
-    queryBuilder.value = [
+    return [
       {
         id: 'filter-root-all',
         path: '0',
@@ -232,12 +264,10 @@ function applyQuickFilter(preset: 'high-active' | 'eng-design' | 'recent-non-ops
         children: [],
       },
     ]
-
-    return
   }
 
   if (preset === 'high-active') {
-    queryBuilder.value = [
+    return [
       {
         id: 'filter-root-high',
         path: '0',
@@ -265,12 +295,10 @@ function applyQuickFilter(preset: 'high-active' | 'eng-design' | 'recent-non-ops
         ],
       },
     ]
-
-    return
   }
 
   if (preset === 'eng-design') {
-    queryBuilder.value = [
+    return [
       {
         id: 'filter-root-ed',
         path: '0',
@@ -298,11 +326,9 @@ function applyQuickFilter(preset: 'high-active' | 'eng-design' | 'recent-non-ops
         ],
       },
     ]
-
-    return
   }
 
-  queryBuilder.value = [
+  return [
     {
       id: 'filter-root-recent',
       path: '0',
@@ -365,6 +391,13 @@ function applyQuickFilter(preset: 'high-active' | 'eng-design' | 'recent-non-ops
           :outlined="activePreset !== 'all'"
           @click="applyQuickFilter('all')"
         />
+        <Btn
+          size="xs"
+          no-uppercase
+          :aria-pressed="showDetails"
+          :label="showDetails ? 'Hide filter details' : 'Show filter details'"
+          @click="showDetails = !showDetails"
+        />
       </div>
 
       <span class="section-meta">
@@ -372,8 +405,26 @@ function applyQuickFilter(preset: 'high-active' | 'eng-design' | 'recent-non-ops
       </span>
     </div>
 
+    <nav
+      class="flex flex-wrap items-center gap-3 text-xs text-subtle"
+      aria-label="Salary range data"
+    >
+      Salary range
+      <NuxtLink
+        v-for="(label, mode) in rangeModes"
+        :key="mode"
+        :to="{ path: route.path, query: { ...route.query, range: mode }, hash: '#filtering' }"
+        :aria-current="mode === rangeMode ? 'page' : undefined"
+        :class="{ 'font-semibold underline underline-offset-4': mode === rangeMode }"
+        class="hover:underline"
+      >
+        {{ label }}
+      </NuxtLink>
+    </nav>
+
     <div class="table-frame">
       <Table
+        v-model:quick-filters="quickFilters"
         v-model:search="search"
         v-model:query-builder="queryBuilder"
         :columns
@@ -382,8 +433,7 @@ function applyQuickFilter(preset: 'high-active' | 'eng-design' | 'recent-non-ops
         :modifiers="{ useUrl: false }"
         :query-builder-props="{ allowNegation: true }"
         :pagination-config="{ enabled: true, pageSize: 12, options: [12, 24, 48] }"
-        no-state
-        :storage-key="null"
+        storage-key="playground.directory"
         bordered
       />
     </div>
