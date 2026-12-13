@@ -160,6 +160,16 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
         expect(Number.parseFloat(modStyles.borderTopWidth)).toBeGreaterThanOrEqual(1)
         expect(Number.parseFloat(modStyles.borderRadius)).toBeGreaterThan(20)
 
+        await gotoHydrated(page, '/components/btn?preset=FILTER&stacked=true&label=Filter&isolated=true')
+        const button = await modBtn.boundingBox()
+        const icon = await modBtn.locator('[data-slot="icon"]').boundingBox()
+        const label = await modBtn.locator('[data-slot="label"]').boundingBox()
+        const top = icon.y - button.y
+        const bottom = button.y + button.height - label.y - label.height
+        expect(top).toBeGreaterThanOrEqual(6)
+        expect(Math.abs(top - bottom)).toBeLessThan(1)
+        await expect(modBtn.locator('[data-slot="label"]')).toHaveCSS('padding-bottom', '0px')
+
         // Companion section: BtnConfirmation & CopyBtn
         await gotoHydrated(page, '/components/btn')
         const companionSection = page.locator('#companion-buttons')

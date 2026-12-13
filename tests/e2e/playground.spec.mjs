@@ -54,6 +54,36 @@ test.describe('Gentl UI Playground', () => {
     expect(errors).toEqual([])
   })
 
+  test('sidebar search starts at the first match even under a resting pointer', async ({ page }) => {
+    await gotoHydrated(page, '/components/btn')
+    const sidebar = page.getByTestId('playground-sidebar')
+    const search = sidebar.getByPlaceholder('Filter components...')
+    const options = sidebar.getByRole('option')
+    const highlighted = sidebar.locator('[data-highlighted]')
+
+    await search.fill('menu')
+    await expect(highlighted).toHaveText('Menu')
+    await search.press('ArrowDown')
+    await search.press('ArrowDown')
+    await expect(options.nth(2)).toHaveAttribute('data-highlighted')
+
+    await search.fill('input')
+    await expect(page.getByTestId('sidebar-item-text-input')).toBeVisible()
+    await expect(options.first()).toHaveAttribute('data-highlighted')
+    await options.nth(3).hover()
+    await expect(options.nth(3)).toHaveAttribute('data-highlighted')
+
+    // Replacing the rows under the mouse must leave keyboard navigation in charge.
+    await search.fill('menu')
+    await expect(highlighted).toHaveText('Menu')
+    await search.press('ArrowDown')
+    await expect(options.nth(1)).toHaveAttribute('data-highlighted')
+    await expect(search).toHaveAttribute('aria-activedescendant', await options.nth(1).getAttribute('id'))
+    await search.fill('zzzz-no-match')
+    await expect(highlighted).toHaveCount(0)
+    await expect(search).not.toHaveAttribute('aria-activedescendant')
+  })
+
   test('syncs presets and manual prop overrides with URL query for E2E', async ({ page }) => {
     await gotoHydrated(page, '/components/btn')
     await expect(page.getByTestId('demo-btn')).toBeVisible()

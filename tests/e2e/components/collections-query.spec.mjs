@@ -59,6 +59,11 @@ test.describe('Collections & Query Components (Batch 2)', () => {
           await demo.locator('[data-slot="control"]').first().click()
           const menu = page.locator('[data-cy="drop-down-list"]:visible')
           await expect(menu).toHaveCSS('border-left-width', variant === 'outlined' ? '1px' : '0px')
+          const search = menu.locator('[data-slot="search"]')
+          await expect(menu).toHaveAttribute('data-side', /^(top|bottom)$/)
+          const above = await menu.getAttribute('data-side') === 'top'
+          await expect(search).toHaveCSS(above ? 'border-top-width' : 'border-bottom-width', '1px')
+          await expect(search).toHaveCSS(above ? 'border-bottom-width' : 'border-top-width', variant === 'filled' ? '1px' : '0px')
           await page.keyboard.press('Escape')
         }
         tracker.assertClean()
