@@ -307,6 +307,35 @@ test.describe('Collections & Query Components (Batch 2)', () => {
       }
     })
 
+    test('shows one loader: in the body on the first load, in the search while rows refresh', async ({ page }) => {
+      // Stretch the demo's 220 ms request so each loading state stays long enough to assert
+      await page.addInitScript(() => {
+        const setTimeoutNative = window.setTimeout
+        window.setTimeout = (fn, ms, ...args) => setTimeoutNative(fn, ms === 220 ? 1500 : ms, ...args)
+      })
+      await gotoHydrated(page, '/components/selector')
+      const section = page.locator('#async-and-create')
+      await section.scrollIntoViewIfNeeded()
+      await section.locator('[data-slot="control"]').first().click()
+
+      const menu = page.locator('[data-cy="drop-down-list"]:visible').first()
+      const loaders = menu.locator('[data-slot="loading"]')
+      const searchLoader = menu.locator('[data-slot="search"] [data-slot="loading"]')
+      const rows = menu.locator('[data-cy="item-selectable"]')
+
+      // No rows yet: the loader takes their place, the search field shows none
+      await expect(loaders).toHaveCount(1)
+      await expect(searchLoader).toHaveCount(0)
+      await expect(rows.first()).toBeVisible()
+      await expect(loaders).toHaveCount(0)
+
+      // Rows on screen: they stay while the search field spins
+      await menu.locator('input[data-cy="list-search"]').fill('Person 1')
+      await expect(searchLoader).toHaveCount(1)
+      await expect(loaders).toHaveCount(1)
+      await expect(rows.first()).toBeVisible()
+    })
+
     test('keeps picked labels through a remote search, submits keys to a native form, and preselects late options', async ({ page }) => {
       const tracker = trackErrors(page)
 
