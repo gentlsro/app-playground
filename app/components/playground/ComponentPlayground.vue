@@ -99,9 +99,6 @@ function handleSelectUpdate(
           </h1>
           <span class="playground-tag">{{ meta.tag }}</span>
         </div>
-        <p class="playground-description">
-          {{ meta.description }}
-        </p>
       </div>
 
       <div class="playground-header-actions">
@@ -122,6 +119,9 @@ function handleSelectUpdate(
           @click="emit('toggle-isolated')"
         />
       </div>
+      <p class="playground-description">
+        {{ meta.description }}
+      </p>
     </header>
 
     <nav
@@ -332,12 +332,12 @@ function handleSelectUpdate(
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.375rem 1rem;
 }
 
 .playground-header-main {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 .playground-breadcrumb {
@@ -375,7 +375,7 @@ function handleSelectUpdate(
 }
 
 .playground-description {
-  margin-top: 0.375rem;
+  flex-basis: 100%;
   font-size: 0.875rem;
   color: var(--color-muted);
 }

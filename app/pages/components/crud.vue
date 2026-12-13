@@ -152,7 +152,7 @@ function handleToggleArchiveEntity() {
 function handleDeleteEntity() {
   isEntityDeleted.value = true
   isEntityEditing.value = false
-  entityStatusNote.value = 'Record deleted via CrudBtnDelete confirmation.'
+  entityStatusNote.value = 'Record deleted via DeleteBtn confirmation.'
   logEvent('entity-delete', savedEntity.value.name)
 }
 
@@ -198,7 +198,7 @@ function handleRestoreDeletedEntity() {
       <PlaygroundSection
         id="entity-workflow"
         title="Entity detail read / edit / delete workflow"
-        description="Compose CrudEditBtn, CrudBtnCancel, CrudBtnSave, CrudBtnArchive, and CrudBtnDelete on a live entity record card."
+        description="Compose CrudEditBtn, CrudBtnCancel, CrudBtnSave, CrudBtnArchive, and DeleteBtn on a live entity record card."
       >
         <div
           v-if="isEntityDeleted"
@@ -245,9 +245,11 @@ function handleRestoreDeletedEntity() {
                 :btn-props="{ size: 'sm', outlined: true, noUppercase: true }"
                 @archive="handleToggleArchiveEntity"
               />
-              <CrudBtnDelete
+              <DeleteBtn
+                :label="$t('general.delete')"
+                size="sm"
+                outlined
                 confirmation-text="Delete workspace record #ENT-204?"
-                :btn-props="{ size: 'sm', outlined: true, noUppercase: true }"
                 @delete="handleDeleteEntity"
               />
             </div>

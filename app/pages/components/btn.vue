@@ -38,7 +38,7 @@ const defaults: BtnPlaygroundState = {
   disabled: false,
   round: false,
   stacked: false,
-  noUppercase: false,
+  noUppercase: true,
   ripple: false,
   noPressEffect: false,
   themed: false,

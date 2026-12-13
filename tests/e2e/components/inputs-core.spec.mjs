@@ -364,6 +364,19 @@ test.describe('Core Inputs & Form Components', () => {
     }
   })
 
+  test.describe('touch stepper', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+    test('NumberInput: separates increment from Clear only while both are present', async ({ page }) => {
+      await gotoHydrated(page, '/components/number-input')
+      const wrapper = page.getByTestId('demo-number-input')
+      const steps = wrapper.locator('[data-slot="step"]')
+      await expect(steps).toHaveCSS('border-right-width', '1px')
+      await wrapper.getByRole('button', { name: 'Clear' }).tap()
+      await expect(steps).toHaveCSS('border-right-width', '0px')
+    })
+  })
+
   test('NumberInput: stepping, keyboard arrows, clearing, clamping, decimal preset, and linked bounds', async ({ page }) => {
     const guards = attachRuntimeGuards(page)
 

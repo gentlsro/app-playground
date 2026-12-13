@@ -34,6 +34,6 @@ export const ACTIONS_COMPONENTS: PlaygroundComponentMeta[] = [
     description: 'Standardized add, edit, save, archive, and delete action buttons with optional confirmation.',
     icon: 'i-material-symbols:edit-note-rounded',
     keywords: ['crud', 'add', 'save', 'delete', 'archive', 'edit'],
-    related: ['CrudBtnAdd', 'CrudBtnSave', 'CrudBtnDelete', 'CrudEditBtn'],
+    related: ['CrudBtnAdd', 'CrudBtnSave', 'DeleteBtn', 'CrudBtnArchive', 'CrudEditBtn'],
   },
 ]

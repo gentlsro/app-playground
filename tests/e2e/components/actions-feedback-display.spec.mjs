@@ -73,6 +73,7 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
         const eventsPanel = page.getByTestId('playground-events')
 
         await expect(demoBtn).toBeVisible()
+        await expect(demoBtn).toHaveCSS('text-transform', 'none')
         await expect(demoBtn).toHaveAttribute('type', 'button')
 
         // Click emits event
@@ -320,6 +321,8 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
         await crudBtns.locator('[data-cy="delete-button"]').click()
         const confirmBtn = page.locator('[data-cy="confirm-delete"]')
         await expect(confirmBtn).toBeVisible()
+        await expect(page.locator('[data-slot="delete-icon"]')).toBeVisible()
+        await expect(confirmBtn).toBeFocused()
         await page.keyboard.press('Escape')
         await expect(confirmBtn).toBeHidden()
         await expect(eventsPanel).not.toContainText('@delete')
@@ -343,6 +346,8 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
         await expect(archiveConfirm).toBeVisible()
         const archivePopup = archiveConfirm.locator('xpath=ancestor::*[@data-slot="menu" or @role="dialog" or contains(@class, "menu")][1]')
         await expect(archivePopup).toContainText('Archive')
+        await expect(page.locator('[data-slot="archive-icon"]')).toBeVisible()
+        await expect(archiveConfirm).toBeFocused()
         await archiveConfirm.click()
         await expect(page.getByTestId('playground-events')).toContainText('@archive')
 
@@ -350,6 +355,10 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
         await gotoHydrated(page, '/components/crud?loading=true')
         const loadingAdd = page.getByTestId('demo-crud-btns').locator('[data-cy="add-button"]')
         await expect(loadingAdd).toHaveAttribute('aria-busy', 'true')
+        await expect(loadingAdd.locator('[data-slot="icon"]')).toBeHidden()
+        const overlay = await loadingAdd.locator('[data-slot="loading"]').boundingBox()
+        const label = await loadingAdd.locator('[data-slot="label"]').boundingBox()
+        expect(overlay.x + overlay.width).toBeLessThanOrEqual(label.x)
         await loadingAdd.click({ force: true })
         await expect(page.getByTestId('playground-events')).toContainText('No events yet')
 
@@ -390,6 +399,7 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
         await workflow.getByRole('button', { name: 'Restore' }).click()
         const restoreDialogConfirm = page.locator('[data-cy="confirm-delete"]:visible')
         await expect(restoreDialogConfirm).toBeVisible()
+        await expect(page.locator('[data-slot="restore-icon"]')).toBeVisible()
         await restoreDialogConfirm.click()
         await expect(restoreDialogConfirm).toHaveCount(0)
         await expect(workflow).toContainText('Read-only')
@@ -419,6 +429,11 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
           expect(item.ariaLabel).toBeTruthy()
           expect(item.labelDisplay).toBe('none')
         }
+        await mobileCrudBtns.nth(2).click()
+        const sheet = page.getByRole('dialog', { name: 'Delete' })
+        await expect(sheet).toBeVisible()
+        await sheet.getByRole('button', { name: 'Close' }).click()
+        await expect(sheet).toBeHidden()
 
         guard.assertClean()
       } finally {
