@@ -44,6 +44,29 @@ function trackErrors(page, options = {}) {
 
 test.describe('Collections & Query Components (Batch 2)', () => {
   test.describe('Selector', () => {
+    test('only outlined fields extend their border around the attached popup', async ({ page }) => {
+      const tracker = trackErrors(page)
+
+      try {
+        for (const variant of ['filled', 'cell', 'bare', 'outlined']) {
+          await gotoHydrated(page, `/components/selector?variant=${variant}`)
+          const demo = page.getByTestId('demo-selector')
+          await expect(demo).toHaveAttribute('data-variant', variant)
+          const dropdown = await demo.locator('[data-slot="dropdown-icon"]').boundingBox()
+          const clear = await demo.getByRole('button', { name: 'Clear' }).boundingBox()
+          expect(clear.x).toBeGreaterThanOrEqual(dropdown.x + dropdown.width)
+
+          await demo.locator('[data-slot="control"]').first().click()
+          const menu = page.locator('[data-cy="drop-down-list"]:visible')
+          await expect(menu).toHaveCSS('border-left-width', variant === 'outlined' ? '1px' : '0px')
+          await page.keyboard.press('Escape')
+        }
+        tracker.assertClean()
+      } finally {
+        tracker.dispose()
+      }
+    })
+
     test('supports single/multi select, search filtering, seam borders, keyboard nav, and clearable', async ({ page }) => {
       const tracker = trackErrors(page)
 

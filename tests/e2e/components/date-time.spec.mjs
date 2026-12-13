@@ -396,6 +396,7 @@ test.describe('Date, Time & Calendar Components', () => {
         await expect(scroller).toBeVisible()
         await waitForStableBox(scroller)
 
+        await expect(scroller).toHaveCSS('border-top-width', '0px')
         const field = page.getByTestId('demo-time-input')
         const clear = await field.getByRole('button', { name: 'Clear' }).boundingBox()
         const clock = await field.locator('[data-slot="picker-icon"]').boundingBox()

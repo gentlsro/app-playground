@@ -388,8 +388,12 @@ test.describe('Core Inputs & Form Components', () => {
       await page.keyboard.press('ArrowDown')
       await expect(readout).toContainText('42')
 
+      const steps = await wrapper.locator('[data-slot="step"]').boundingBox()
+      const clear = await wrapper.getByRole('button', { name: 'Clear' }).boundingBox()
+      expect(clear.x).toBeGreaterThanOrEqual(steps.x + steps.width)
+
       // Clear to empty/undefined
-      await wrapper.locator('[data-slot="addon"] button').first().click()
+      await wrapper.getByRole('button', { name: 'Clear' }).click()
       await expect(input).toHaveValue('')
 
       // Typing respects max bound (1000)
@@ -447,7 +451,7 @@ test.describe('Core Inputs & Form Components', () => {
       await expect(symbol).toHaveAttribute('data-position', 'prepend')
 
       // Clear and type till-style minor units
-      await wrapper.locator('[data-slot="addon"] button').first().click()
+      await wrapper.getByRole('button', { name: 'Clear' }).click()
       await expect(input).toHaveValue('')
       await input.focus()
       await page.keyboard.type('1234')
