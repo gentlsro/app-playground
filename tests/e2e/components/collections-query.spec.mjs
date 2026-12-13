@@ -85,7 +85,10 @@ test.describe('Collections & Query Components (Batch 2)', () => {
         await expect(menu.locator('[data-slot="no-data"]')).toBeVisible()
         await expect(menu.locator('[data-slot="no-data"]')).toContainText('No data')
 
-        await searchInput.fill('')
+        await menu.getByRole('button', { name: 'Clear', exact: true }).click()
+        await expect(searchInput).toBeFocused()
+        await expect(searchInput).toHaveValue('')
+        await expect(menu.locator('[data-slot="search-icon"]')).toBeVisible()
         await expect(menu.locator('[data-cy="item-selectable"]')).toHaveCount(6)
 
         // Keyboard navigation: ArrowDown + Enter selects next item and closes menu
@@ -773,6 +776,13 @@ test.describe('Collections & Query Components (Batch 2)', () => {
         await gotoHydrated(page, '/components/tree-dms')
 
         const demoDms = page.getByTestId('demo-tree-dms')
+
+        await demoDms.getByRole('button', { name: 'Create folder' }).click()
+        const folderName = demoDms.locator('[contenteditable="true"]')
+        await expect(folderName).toBeFocused()
+        expect((await folderName.boundingBox()).height).toBeGreaterThanOrEqual(28)
+        await demoDms.getByRole('button', { name: 'Cancel' }).click()
+        await expect(folderName).toHaveCount(0)
 
         // Primary: create file inside Documents via right-click context menu
         await demoDms.locator('[role="treeitem"]', { hasText: 'Documents' }).first().click({ button: 'right' })

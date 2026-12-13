@@ -396,6 +396,12 @@ test.describe('Date, Time & Calendar Components', () => {
         await expect(scroller).toBeVisible()
         await waitForStableBox(scroller)
 
+        const field = page.getByTestId('demo-time-input')
+        const clear = await field.getByRole('button', { name: 'Clear' }).boundingBox()
+        const clock = await field.locator('[data-slot="picker-icon"]').boundingBox()
+        expect(clear.x).toBeGreaterThan(clock.x + clock.width - 1)
+        await expect(scroller.getByRole('button', { name: '14:30' })).toBeVisible()
+
         // Verify shortcut chips are vertically centered inside HorizontalScroller
         const centering = await scroller.evaluate(el => {
           const sRect = el.getBoundingClientRect()

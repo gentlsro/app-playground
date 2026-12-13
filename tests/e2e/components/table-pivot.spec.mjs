@@ -1029,12 +1029,16 @@ test.describe('Table Component E2E', () => {
     await section.getByText('Card view', { exact: true }).click()
     await expect(table.locator('.tr[data-view="row"]').first()).toBeVisible()
 
-    // Loading after the first load: a slim bar on top, no overlay, the rows stay visible
+    // Loading after the first load: a slim bar below the header, no overlay, the rows stay visible
     const progress = table.locator('[data-slot="progress"]')
     await expect(progress).toHaveAttribute('data-state', 'idle')
     await section.getByText('Loading state', { exact: true }).click()
     await expect(progress).toHaveAttribute('data-state', 'loading')
     await expect(progress).toBeVisible()
+    const headerBox = await table.locator('[data-slot="header"]').first().boundingBox()
+    const barBox = await progress.boundingBox()
+    expect(barBox.y).toBeCloseTo(headerBox.y + headerBox.height, 0)
+    expect(barBox.x).toBeCloseTo(headerBox.x, 0)
     await expect(table.locator('.table-loading')).toHaveCount(0)
     await expect(table.locator('.tr[data-view="row"]').first()).toBeVisible()
     await section.getByText('Loading state', { exact: true }).click()
