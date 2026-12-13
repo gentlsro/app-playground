@@ -409,16 +409,21 @@ test.describe('Collections & Query Components (Batch 2)', () => {
 
         // Search filtering & empty state
         const primarySearch = demoList.locator('[data-cy="list-search"] input, input[data-cy="list-search"]').first()
+        const count = demoList.locator('[data-slot="count"]')
+        await expect(count).toHaveCount(0)
         await primarySearch.fill('input')
+        await expect(count).toHaveText('2 of 8')
         await expect(demoList.locator('[data-slot="match"]')).toHaveText(['Input', 'Input'])
         await primarySearch.fill('Pivot')
         await expect(demoList.locator('[role="option"]')).toHaveCount(1)
         await expect(demoList.locator('[role="option"]').first()).toContainText('Pivot')
 
         await primarySearch.fill('no-such-row')
+        await expect(count).toHaveText('0 of 8')
         await expect(demoList.locator('[data-slot="no-data"]')).toBeVisible()
 
         await primarySearch.fill('')
+        await expect(count).toHaveCount(0)
         await expect(demoList.locator('[role="option"]')).toHaveCount(8)
 
         // Single select click updates readout
@@ -431,6 +436,10 @@ test.describe('Collections & Query Components (Batch 2)', () => {
 
         const produceList = section1.locator('[data-slot="list"]').first()
         await expect(produceList.locator('.group-header')).toHaveCount(3)
+        const produceSearch = produceList.getByPlaceholder('Filter produce...')
+        await produceSearch.fill('ap')
+        await expect(produceList.locator('[data-slot="count"]')).toHaveText('2 of 9')
+        await produceSearch.fill('')
 
         // Scroll to Legumes and verify disabled row cannot be selected
         await produceList.locator('[data-slot="virtual-scroller"]').evaluate(el => {
@@ -526,6 +535,39 @@ test.describe('Collections & Query Components (Batch 2)', () => {
       } finally {
         tracker.dispose()
       }
+    })
+
+    test('the loading preset uses inline dots and keeps the loaded rows', async ({ page }) => {
+      await gotoHydrated(page, '/components/list')
+      const list = page.getByTestId('demo-list')
+      const loader = list.locator('[data-slot="loading"] [data-variant="inline"]')
+      await page.getByTestId('preset-loading').click()
+      await expect(loader).toBeVisible()
+      await expect(list.getByRole('option', { name: 'Pivot' })).toBeVisible()
+      await page.getByTestId('preset-default').click()
+      await expect(loader).toHaveCount(0)
+    })
+
+    test('toggle tracks and thumbs follow the checkbox shape while round buttons stay round', async ({ page }) => {
+      await gotoHydrated(page, '/components/list')
+      test.skip(!await page.evaluate(() => CSS.supports('corner-shape', 'squircle')), 'No corner-shape support')
+      const toggle = page.getByTestId('playground-controls').locator('[data-slot="toggle"]').first()
+      const track = toggle.locator('[data-slot="track"]')
+      const thumb = toggle.locator('[data-slot="bullet"]')
+      const shape = el => getComputedStyle(el).cornerShape
+      const round = await track.evaluate(shape)
+      const trigger = page.getByTestId('theme-config-trigger')
+      await trigger.click()
+      await page.getByTestId('theme-corner-crisp').click()
+      const box = page.locator('#selection-and-groups [data-slot="checkbox"] [data-slot="box"]').first()
+      const crisp = await box.evaluate(shape)
+      expect(crisp).not.toBe(round)
+      await expect(track).toHaveCSS('corner-shape', crisp)
+      await expect(thumb).toHaveCSS('corner-shape', crisp)
+      await expect(trigger).toHaveCSS('corner-shape', round)
+      await page.getByTestId('theme-corner-round').click()
+      await expect(track).toHaveCSS('corner-shape', round)
+      await expect(thumb).toHaveCSS('corner-shape', round)
     })
 
     test('shows a failed load with a retry, keeps rows when a next page fails', async ({ page }) => {

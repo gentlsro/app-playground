@@ -391,7 +391,7 @@ const sections = [
       <PlaygroundSection
         id="full"
         title="Pills and circles stay round"
-        description="Full rounding is a choice of its own: rounded-full (a round Btn, the pill ButtonGroup, toggles, avatars) keeps a true pill or circle under any shape, at every breakpoint it applies to."
+        description="Round buttons, pill groups and avatars keep their full rounding. The toggle track and thumb follow the selected shape."
       >
         <div
           class="corner-full"
