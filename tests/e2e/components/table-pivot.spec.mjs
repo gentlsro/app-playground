@@ -929,13 +929,86 @@ test.describe('Table Component E2E', () => {
     await table.locator('.tr[data-view="row"]').first().locator('[aria-label="Inspect account"]').click()
     await expect(section.locator('.section-readout')).toContainText('Workspace 01 Co.')
 
-    // Column chooser dialog opens
-    await table.locator('[data-cy="columns-button"]').click()
-    const colDialog = page.locator('dialog[open]').last()
-    await expect(colDialog).toBeVisible()
+    // Column chooser opens as a full-height drawer on the right; the trigger shows it pressed
+    const columnsBtn = table.locator('[data-cy="columns-button"]')
+    const colDrawer = page.locator('[data-slot="column-selection-drawer"]')
+    const draftStatus = colDrawer.locator('[data-slot="draft-status"]')
+    const availableColumns = colDrawer.locator('[data-slot="available-columns"]')
+    const selectedColumns = colDrawer.locator('[data-slot="selected-columns"]')
+    const headerFields = () => table.locator('.th[data-column]').evaluateAll(ths => ths.map(th => th.dataset.column))
+
+    await columnsBtn.click()
+    await expect(colDrawer).toBeVisible()
+    await expect(colDrawer).toHaveAttribute('role', 'dialog')
+    await expect(columnsBtn).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await expect.poll(async () => {
+      const box = await colDrawer.boundingBox()
+
+      return box && [Math.round(box.x + box.width), Math.round(box.y), Math.round(box.height)]
+    }).toEqual([1440, 0, 900])
+    await expect(draftStatus).toHaveCount(0)
+    await expect(colDrawer.locator('[data-cy="column-selection-apply"]')).toBeDisabled()
+
+    // Unchecking a column is a draft: Cancel drops it and the table keeps its columns
+    await availableColumns.getByText('Seats', { exact: true }).click()
+    await expect(draftStatus).toHaveText('1 unsaved')
+    await expect(selectedColumns.getByText('Seats', { exact: true })).toHaveCount(0)
+    await expect(table.locator('.th')).toHaveCount(8)
+    await colDrawer.locator('[data-cy="column-selection-cancel"]').click()
+    await expect(colDrawer).toBeHidden()
+    await expect(columnsBtn).toHaveAttribute('aria-expanded', 'false')
+    await expect(table.locator('.th')).toHaveCount(8)
+
+    // Reopening starts from the table again; Escape closes, and so does a press outside
+    await columnsBtn.click()
+    await expect(colDrawer).toBeVisible()
+    await expect(draftStatus).toHaveCount(0)
+    await expect(selectedColumns.getByText('Seats', { exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(colDialog).toBeHidden()
-    await expect(page.locator('dialog')).toHaveCount(0)
+    await expect(colDrawer).toBeHidden()
+    await columnsBtn.click()
+    await expect(colDrawer).toBeVisible()
+    await page.locator('h1').first().click()
+    await expect(colDrawer).toBeHidden()
+
+    // The trigger toggles the drawer (it lies under the open drawer here, so press it from the keyboard)
+    await columnsBtn.click()
+    await expect(colDrawer).toBeVisible()
+    await columnsBtn.focus()
+    await page.keyboard.press('Enter')
+    await expect(colDrawer).toBeHidden()
+
+    // Hide a column, move one to the top, drag another, then Apply
+    await columnsBtn.click()
+    await availableColumns.getByText('Seats', { exact: true }).click()
+    const healthRow = selectedColumns.locator('[role="option"]').filter({ hasText: 'Health' })
+    await healthRow.hover()
+    await healthRow.locator('[data-cy="arrow-pin-to-top"]').click()
+    await expect(selectedColumns.locator('[role="option"]').first()).toContainText('Health')
+
+    const regionRow = selectedColumns.locator('[role="option"]').filter({ hasText: 'Region' })
+    const regionHandle = regionRow.locator('[data-slot="move-handle"]').first()
+    const firstOption = selectedColumns.locator('[role="option"]').first()
+    const handleBox = await regionHandle.boundingBox()
+    const targetBox = await firstOption.boundingBox()
+    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 3, { steps: 12 })
+    await page.mouse.up()
+    await expect(selectedColumns.locator('[role="option"]').first()).toContainText('Region')
+    await expect(draftStatus).toBeVisible()
+
+    await colDrawer.locator('[data-cy="column-selection-apply"]').click()
+    await expect(colDrawer).toBeHidden()
+    await expect(table.locator('.th')).toHaveCount(7)
+    await expect(table.locator('.th[data-column="seats"]')).toHaveCount(0)
+    await expect.poll(headerFields).toEqual(['region', 'health', 'account', 'owner', 'segment', 'arr', 'renewal'])
+
+    // Back to every column for the checks below
+    await section.getByRole('button', { name: 'All Columns' }).click()
+    await expect(table.locator('.th')).toHaveCount(8)
+    await expect(table.locator('[data-slot="grid"]')).not.toHaveAttribute('aria-busy', 'true')
 
     // Column resize splitter adjusts column width
     const accountTh = table.locator('.th[data-column="account"]')
@@ -988,6 +1061,104 @@ test.describe('Table Component E2E', () => {
     await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(!initialDark)
     await page.getByTestId('theme-toggle').click()
     await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(initialDark)
+
+    collector.assertClean()
+  })
+
+  test('column drawer in a dialog: focus, shortcuts and Escape stay in the drawer', async ({ page }) => {
+    const collector = attachErrorCollector(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await gotoHydrated(page, '/components/table')
+
+    const section = page.locator('#dialog')
+    await section.scrollIntoViewIfNeeded()
+    await section.getByTestId('table-dialog-open').click()
+
+    const dialog = page.locator('dialog[open]')
+    await expect(dialog).toHaveCount(1)
+    const table = dialog.locator('[data-slot="table"]')
+    const columnsBtn = table.locator('[data-cy="columns-button"]')
+    const colDrawer = dialog.locator('[data-slot="column-selection-drawer"]')
+    const search = colDrawer.locator('[data-slot="available-columns"] [data-slot="search"] input')
+    const submits = section.getByTestId('table-dialog-submits')
+
+    // The drawer opens in the dialog with the focus in its search, under one header
+    await columnsBtn.click()
+    await expect(colDrawer).toBeVisible()
+    await expect(search).toBeFocused()
+    await expect(colDrawer.getByText('Contact columns', { exact: true })).toHaveCount(1)
+    await expect(colDrawer).toHaveAttribute('aria-label', 'Contact columns')
+    await expect(colDrawer.getByRole('button', { name: 'Close', exact: true })).toHaveCount(1)
+
+    // Tab in the List moves the focus on and keeps the dialog open; `/` comes back to the search
+    await page.keyboard.press('Tab')
+    await expect(search).not.toBeFocused()
+    await expect(dialog).toHaveCount(1)
+    await expect(colDrawer).toBeVisible()
+    await page.keyboard.press('/')
+    await expect(search).toBeFocused()
+
+    // Escape closes only the drawer and gives the focus back to the trigger
+    await page.keyboard.press('Escape')
+    await expect(colDrawer).toBeHidden()
+    await expect(dialog).toHaveCount(1)
+    await expect(columnsBtn).toBeFocused()
+
+    // Reopening focuses the search again; Ctrl+Enter applies without submitting the form
+    await columnsBtn.click()
+    await expect(search).toBeFocused()
+    await colDrawer.locator('[data-slot="available-columns"]').getByText('City', { exact: true }).click()
+    await search.focus()
+    await page.keyboard.press('Control+Enter')
+    await expect(colDrawer).toBeHidden()
+    await expect(table.locator('.th[data-column="city"]')).toHaveCount(0)
+    await expect(table.locator('.th[data-column="company"]')).toHaveCount(1)
+    await expect(dialog).toHaveCount(1)
+    await expect(submits).toHaveText('form submits: 0')
+    await expect(columnsBtn).toBeFocused()
+
+    // With the drawer closed, Escape closes the dialog
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+
+    collector.assertClean()
+  })
+
+  test('narrow column drawer: its panes are tabs with arrow keys, Home and End', async ({ page }) => {
+    const collector = attachErrorCollector(page)
+    await page.setViewportSize({ width: 480, height: 800 })
+    await gotoHydrated(page, '/components/table')
+
+    const colDrawer = page.locator('[data-slot="column-selection-drawer"]')
+    await page.getByTestId('demo-table').locator('[data-cy="columns-button"]').click()
+    await expect(colDrawer).toBeVisible()
+
+    const tabs = colDrawer.getByRole('tab')
+    const availableTab = tabs.nth(0)
+    const selectedTab = tabs.nth(1)
+    const panel = colDrawer.getByRole('tabpanel')
+
+    await expect(tabs).toHaveCount(2)
+    await expect(availableTab).toHaveAttribute('aria-selected', 'true')
+    await expect(availableTab).toHaveAttribute('tabindex', '0')
+    await expect(selectedTab).toHaveAttribute('tabindex', '-1')
+    await expect(panel).toHaveCount(1)
+    await expect(panel).toHaveAttribute('data-slot', 'available-columns')
+    await expect(panel).toHaveAttribute('aria-labelledby', await availableTab.getAttribute('id'))
+    await expect(availableTab).toHaveAttribute('aria-controls', await panel.getAttribute('id'))
+
+    await availableTab.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(selectedTab).toBeFocused()
+    await expect(selectedTab).toHaveAttribute('aria-selected', 'true')
+    await expect(panel).toHaveAttribute('data-slot', 'selected-columns')
+    await page.keyboard.press('Home')
+    await expect(availableTab).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(selectedTab).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(availableTab).toBeFocused()
+    await expect(panel).toHaveAttribute('data-slot', 'available-columns')
 
     collector.assertClean()
   })
@@ -1177,6 +1348,91 @@ test.describe('Pivot Component E2E', () => {
 
     await page.mouse.up()
     await expect.poll(async () => Math.round((await rowHeaderCell.boundingBox()).width)).toBeGreaterThan(Math.round(widthBefore) + 25)
+
+    collector.assertClean()
+  })
+
+  test('configuration drawer previews draft changes live, Cancel and Escape revert, Apply commits', async ({ page }) => {
+    const collector = attachErrorCollector(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await gotoHydrated(page, '/components/pivot')
+
+    const section = page.locator('#configuration')
+    await section.scrollIntoViewIfNeeded()
+    const pivot = section.locator('[data-slot="pivot"]')
+    const readout = section.locator('.section-readout')
+    const drawer = pivot.locator('[data-slot="pivot-configuration-drawer"]')
+    const firstRow = pivot.locator('.pivot-value-item').first()
+    const unitsCell = firstRow.locator('.pivot-value-item-cell').nth(2)
+
+    await expect(readout).toContainText('measures: 3')
+
+    // Collapse a group so we can verify the collapsed state survives a reverted preview
+    const expandedRowCount = await pivot.locator('.pivot-row-item').count()
+    await pivot.locator('.pivot-row-item button').first().click()
+    await expect(pivot.locator('.pivot-row-item')).toHaveCount(expandedRowCount - 2)
+    const collapsedRowCount = expandedRowCount - 2
+    const initialRow = await firstRow.textContent()
+    const initialUnits = (await unitsCell.textContent())?.trim()
+
+    async function openAndRemoveUnits() {
+      await pivot.locator('[data-slot="title"] button').first().click()
+      await expect(drawer).toBeVisible()
+      await drawer.locator('button[aria-label="Remove measure Units"]').click()
+      // The pivot content follows the draft, the bound model does not
+      await expect(unitsCell).not.toHaveText(initialUnits)
+      await expect(readout).toContainText('measures: 3')
+    }
+
+    await openAndRemoveUnits()
+    await drawer.locator('[data-slot="configuration-footer"] button').filter({ hasText: 'Cancel' }).click()
+    await expect(drawer).toBeHidden()
+    await expect(firstRow).toHaveText(initialRow)
+    await expect(pivot.locator('.pivot-row-item')).toHaveCount(collapsedRowCount)
+
+    await openAndRemoveUnits()
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+    await expect(firstRow).toHaveText(initialRow)
+
+    await openAndRemoveUnits()
+    await drawer.locator('[data-slot="configuration-footer"] button').filter({ hasText: /Apply/ }).click()
+    await expect(drawer).toBeHidden()
+    await expect(readout).toContainText('measures: 2')
+    await expect(unitsCell).not.toHaveText(initialUnits)
+
+    collector.assertClean()
+  })
+
+  test('Cancel after previewing a new row field keeps the collapsed groups', async ({ page }) => {
+    const collector = attachErrorCollector(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await gotoHydrated(page, '/components/pivot')
+
+    const section = page.locator('#configuration')
+    await section.scrollIntoViewIfNeeded()
+    const pivot = section.locator('[data-slot="pivot"]')
+    const drawer = pivot.locator('[data-slot="pivot-configuration-drawer"]')
+    const rowItems = pivot.locator('.pivot-row-item')
+    const rowHeaderCells = pivot.locator('.pivot-row-header-cell')
+
+    await expect(rowHeaderCells).toHaveCount(2)
+    const expandedRowCount = await rowItems.count()
+    await pivot.locator('.pivot-row-item button').first().click()
+    await expect(rowItems).toHaveCount(expandedRowCount - 2)
+
+    // A third row field previews a new hierarchy, which starts from its initial collapse
+    await pivot.locator('[data-slot="title"] button').first().click()
+    await expect(drawer).toBeVisible()
+    const channelField = drawer.locator('[data-role="all"] .pivot-configuration__row').filter({ hasText: 'Channel' })
+    await channelField.focus()
+    await channelField.press('r')
+    await expect(rowHeaderCells).toHaveCount(3)
+
+    await drawer.locator('[data-slot="configuration-footer"] button').filter({ hasText: 'Cancel' }).click()
+    await expect(drawer).toBeHidden()
+    await expect(rowHeaderCells).toHaveCount(2)
+    await expect(rowItems).toHaveCount(expandedRowCount - 2)
 
     collector.assertClean()
   })

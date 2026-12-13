@@ -591,13 +591,14 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
           await expect(bar.locator('[data-slot="label-fill"]')).toHaveText(`${pct}%`)
 
           const metrics = await bar.evaluate(el => {
-            const baseRect = el.getBoundingClientRect()
+            const track = el.querySelector('[data-slot="track"]')
+            const baseRect = track.getBoundingClientRect()
             const fillRect = el.querySelector('[data-slot="bar"]').getBoundingClientRect()
             const labelColor = getComputedStyle(el.querySelector('[data-slot="label"]')).color
             const labelFillColor = getComputedStyle(el.querySelector('[data-slot="label-fill"]')).color
 
             return {
-              overflow: getComputedStyle(el).overflow,
+              overflow: getComputedStyle(track).overflow,
               ratio: baseRect.width > 0 ? fillRect.width / baseRect.width : 0,
               labelColor,
               labelFillColor,
@@ -627,6 +628,89 @@ test.describe('Gentl UI Actions, Feedback & Display Components', () => {
 
         await upload.getByRole('button', { name: 'Reset' }).click()
         await expect(uploadBar).toHaveAttribute('aria-valuenow', '0')
+
+        guard.assertClean()
+      } finally {
+        guard.dispose()
+      }
+    })
+
+    test('reports real values with max, indeterminate state, segments, label placement and thresholds', async ({ page }) => {
+      const guard = attachRuntimeGuards(page)
+
+      try {
+        // A value out of a custom max: ARIA keeps the real numbers, the fill and the default text show the percent
+        await gotoHydrated(page, '/components/progress-bar?progress=2&max=5&isolated=true')
+        const demo = page.getByTestId('demo-progress-bar')
+        await expect(demo).toHaveAttribute('aria-valuemin', '0')
+        await expect(demo).toHaveAttribute('aria-valuemax', '5')
+        await expect(demo).toHaveAttribute('aria-valuenow', '2')
+        await expect(demo).toHaveAttribute('aria-valuetext', '40%')
+        await expect(demo.locator('[data-slot="label"]')).toHaveText('40%')
+        const ratio = await demo.evaluate(el => {
+          const track = el.querySelector('[data-slot="track"]').getBoundingClientRect()
+
+          return el.querySelector('[data-slot="bar"]').getBoundingClientRect().width / track.width
+        })
+        expect(Math.abs(ratio - 0.4)).toBeLessThan(0.02)
+
+        // Out-of-range values clamp to max
+        await gotoHydrated(page, '/components/progress-bar?progress=140&isolated=true')
+        await expect(demo).toHaveAttribute('aria-valuenow', '100')
+        await expect(demo).toHaveAttribute('data-state', 'complete')
+
+        await gotoHydrated(page, '/components/progress-bar')
+
+        // Indeterminate: no valuenow, the label still reads as valuetext, the caption names the bar
+        const indeterminate = page.getByTestId('progress-indeterminate')
+        await expect(indeterminate).toHaveAttribute('data-state', 'indeterminate')
+        await expect(indeterminate).not.toHaveAttribute('aria-valuenow', /.*/)
+        await expect(indeterminate).toHaveAttribute('aria-valuetext', 'Waiting for the server…')
+        await expect(page.getByRole('progressbar', { name: 'Preparing export' })).toBeVisible()
+
+        // Label placement: thin bars move the value to the caption row, md keeps it inside, end follows the bar
+        const sizes = page.getByTestId('progress-sizes')
+        const thin = sizes.locator('[data-slot="progress-bar"][data-size="xs"]')
+        await expect(thin.locator('[data-slot="header"] [data-slot="caption"]')).toHaveText('xs · caption row')
+        await expect(thin.locator('[data-slot="header"] [data-slot="value"]')).toHaveText('75%')
+        await expect(thin.locator('[data-slot="label"]')).toHaveCount(0)
+        await expect(sizes.locator('[data-slot="progress-bar"][data-size="md"]').first().locator('[data-slot="track"] [data-slot="label"]')).toHaveText('40%')
+        const endBar = page.getByRole('progressbar', { name: 'Value at the end' })
+        await expect(endBar.locator(':scope > [data-slot="value"]')).toHaveText('33%')
+
+        // Buffer stays ahead of the value
+        const buffer = page.getByTestId('progress-buffer')
+        const widths = await buffer.evaluate(el => ({
+          bar: el.querySelector('[data-slot="bar"]').getBoundingClientRect().width,
+          buffer: el.querySelector('[data-slot="buffer"]').getBoundingClientRect().width,
+        }))
+        expect(widths.buffer).toBeGreaterThan(widths.bar)
+
+        // Steps: one segment per step, filled in turn, ARIA on the step scale
+        const steps = page.getByTestId('progress-steps')
+        const segments = steps.locator('[data-slot="segment"]')
+        await expect(segments).toHaveCount(5)
+        await expect(steps).toHaveAttribute('aria-valuemax', '5')
+        await expect(steps).toHaveAttribute('aria-valuenow', '2')
+        await expect(steps.locator('[data-slot="segment"][data-state="complete"]')).toHaveCount(2)
+        await expect(steps.locator('[data-slot="segment"][data-state="pending"]')).toHaveCount(3)
+        await page.locator('#steps').getByRole('button', { name: 'Next' }).click()
+        await expect(steps).toHaveAttribute('aria-valuenow', '3')
+        await expect(steps.locator('[data-slot="segment"][data-state="complete"]')).toHaveCount(3)
+        await expect(steps).toHaveAttribute('aria-valuetext', '3 / 5')
+
+        // A buffer on a segmented bar splits across the segments: 85% of ten fills eight and half the ninth
+        const segmentBuffer = page.getByTestId('progress-segment-buffer')
+        await expect(segmentBuffer.locator('[data-slot="segment"] [data-slot="buffer"]')).toHaveCount(9)
+        const ninth = await segmentBuffer.locator('[data-slot="segment"]').nth(8).evaluate(el => {
+          return el.querySelector('[data-slot="buffer"]').getBoundingClientRect().width / el.getBoundingClientRect().width
+        })
+        expect(Math.abs(ninth - 0.5)).toBeLessThan(0.05)
+
+        // Thresholds: the fill colour follows the highest threshold reached
+        await expect(page.getByTestId('progress-quota-documents').locator('[data-slot="bar"]')).toHaveClass(/bg-primary-ink/)
+        await expect(page.getByTestId('progress-quota-media').locator('[data-slot="bar"]')).toHaveClass(/bg-warning-ink/)
+        await expect(page.getByTestId('progress-quota-backups').locator('[data-slot="bar"]')).toHaveClass(/bg-danger-ink/)
 
         guard.assertClean()
       } finally {

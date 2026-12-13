@@ -266,6 +266,95 @@ test.describe('Collections & Query Components (Batch 2)', () => {
       }
     })
 
+    test('keeps picked labels through a remote search, submits keys to a native form, and preselects late options', async ({ page }) => {
+      const tracker = trackErrors(page)
+
+      try {
+        await gotoHydrated(page, '/components/selector')
+
+        const section = page.locator('#forms-and-late-options')
+        await section.scrollIntoViewIfNeeded()
+
+        // preselectFirst: the options come after setup; the hidden input is there before the menu ever mounts
+        const regionValue = page.getByTestId('late-options-value')
+        const regionInput = section.locator('input[type="hidden"][name="region"]')
+        await expect(regionValue).toHaveText('region:')
+        await expect(regionInput).toHaveCount(0)
+        await section.getByRole('button', { name: 'Load regions' }).click()
+        await expect(regionValue).toHaveText('region: "eu"')
+        await expect(regionInput).toHaveValue('eu')
+
+        // Clearing does not pick again
+        await page.getByTestId('late-options-selector').locator('[data-slot="clear-btn"], button[aria-label*="Clear"]').first().click()
+        await expect(regionValue).toHaveText('region:')
+        await expect(regionInput).toHaveCount(0)
+        await page.waitForTimeout(150)
+        await expect(regionValue).toHaveText('region:')
+
+        // Options pushed into the array the Selector already got preselect too
+        const pushedValue = page.getByTestId('pushed-options-value')
+        await expect(pushedValue).toHaveText('region:')
+        await section.getByRole('button', { name: 'Push regions' }).click()
+        await expect(pushedValue).toHaveText('region: "eu"')
+
+        // An empty multi Selector submits nothing, like a <select>
+        const form = page.getByTestId('selector-form')
+        const formData = page.getByTestId('selector-form-data')
+        await form.getByRole('button', { name: 'Submit form' }).click()
+        await expect(formData).toHaveText('form data: (empty)')
+
+        // Pick from two remote searches: the first pick keeps its label once the options are replaced
+        await form.locator('[data-slot="control"]').first().click()
+        const menu = page.locator('[data-cy="drop-down-list"]:visible').first()
+        const search = menu.locator('input[data-cy="list-search"]')
+
+        for (const name of ['Person 17', 'Person 99']) {
+          await search.fill(name)
+          await expect(menu.locator('[data-cy="item-selectable"]')).toHaveCount(1)
+          await expect(menu.locator('[data-cy="item-selectable"]').first()).toContainText(name)
+          await menu.locator('[data-cy="item-selectable"]').first().click()
+        }
+
+        await page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
+        await expect(form.locator('.model-readout').first()).toContainText('[17,99]')
+        await expect(form.locator('[data-slot="chip"]')).toHaveText(['Person 17', 'Person 99'])
+
+        await form.getByRole('button', { name: 'Submit form' }).click()
+        await expect(formData).toHaveText('form data: owners=17&owners=99')
+
+        tracker.assertClean()
+      } finally {
+        tracker.dispose()
+      }
+    })
+
+    test('an input method\'s composed text searches once it is committed', async ({ page }) => {
+      await gotoHydrated(page, '/components/selector')
+
+      const control = page.getByTestId('demo-selector').locator('[data-slot="control"]').first()
+      const menu = page.locator('[data-cy="drop-down-list"]').first()
+      const items = menu.locator('[data-cy="item-selectable"]')
+
+      await control.click()
+      await expect(items).toHaveCount(6)
+
+      const search = menu.locator('input[data-cy="list-search"]')
+      await search.focus()
+
+      // Chrome's IME: the composed text shows in the field, the options stay unfiltered
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.imeSetComposition', { text: 'Play', selectionStart: 4, selectionEnd: 4 })
+      await expect(search).toHaveValue('Play')
+      await page.waitForTimeout(100)
+      await expect(items).toHaveCount(6)
+
+      await cdp.send('Input.insertText', { text: 'Play' })
+      await expect(search).toHaveValue('Play')
+      await expect(items).toHaveCount(1)
+      await expect(items.first()).toContainText('Playwright')
+    })
+
     test('opens and closes cleanly as a mobile sheet on touch viewports', async ({ browser, baseURL }) => {
       const mobileContext = await browser.newContext({
         baseURL,
@@ -432,6 +521,74 @@ test.describe('Collections & Query Components (Batch 2)', () => {
 
         await section3.getByText('Loading', { exact: true }).click()
         await expect(section3.locator('[data-slot="list"] [data-slot="loading"]').first()).toBeVisible()
+
+        tracker.assertClean()
+      } finally {
+        tracker.dispose()
+      }
+    })
+
+    test('shows a failed load with a retry, keeps rows when a next page fails', async ({ page }) => {
+      await gotoHydrated(page, '/components/list?listFail=1')
+
+      const section = page.locator('#remote-loading')
+      await section.scrollIntoViewIfNeeded()
+      const remoteList = page.getByTestId('remote-list')
+      const loadError = remoteList.locator('[data-slot="load-error"]')
+
+      // The first page failed: an announced error with Retry instead of "No data"
+      await expect(loadError.getByRole('alert')).toHaveText('The items could not be loaded')
+      await expect(remoteList.locator('[data-slot="no-data"]')).toHaveCount(0)
+      await expect(page.getByTestId('remote-error')).toContainText('The demo server is unavailable')
+
+      await section.getByText('Fail requests', { exact: true }).click()
+      await loadError.getByRole('button', { name: 'Retry' }).click()
+      await expect(remoteList.locator('[role="option"]').first()).toContainText('City #01')
+      await expect(loadError).toHaveCount(0)
+
+      // The next page fails: the loaded rows stay, the error and Retry sit below them
+      await section.getByText('Fail requests', { exact: true }).click()
+      const scroller = remoteList.locator('[data-slot="virtual-scroller"]')
+      await scroller.evaluate(el => {
+        el.scrollTop = el.scrollHeight
+      })
+      await expect(loadError.getByRole('alert')).toHaveText('More items could not be loaded')
+      await expect(loadError).toHaveAttribute('data-inline')
+      await expect(remoteList.locator('[role="option"]', { hasText: 'City #15' })).toHaveCount(1)
+
+      await section.getByText('Fail requests', { exact: true }).click()
+      await loadError.getByRole('button', { name: 'Retry' }).click()
+      await expect(loadError).toHaveCount(0)
+      await scroller.evaluate(el => {
+        el.scrollTop = el.scrollHeight
+      })
+      await expect(remoteList.locator('[role="option"]', { hasText: 'City #16' })).toHaveCount(1)
+    })
+
+    test('adds an item with the selection off and clears to emptyValue', async ({ page }) => {
+      const tracker = trackErrors(page)
+
+      try {
+        await gotoHydrated(page, '/components/list')
+
+        const section = page.locator('#adding-and-empty-value')
+        await section.scrollIntoViewIfNeeded()
+
+        // Adding without selection: the new row adds the tag and clears the search
+        const addList = page.getByTestId('add-list')
+        const addSearch = addList.locator('[data-cy="list-search"] input, input[data-cy="list-search"]').first()
+        await addSearch.fill('Escalated')
+        await addList.locator('[role="option"][data-new]').click()
+        await expect(page.getByTestId('added-tags')).toContainText('["Escalated"]')
+        await expect(addSearch).toHaveValue('')
+        await expect(addList.locator('[role="option"]', { hasText: 'Escalated' })).toHaveCount(1)
+        await expect(addList.locator('[role="option"][aria-selected="true"]')).toHaveCount(0)
+
+        // Clearing the single selection sets emptyValue (null), not undefined
+        const emptyValueList = page.getByTestId('empty-value-list')
+        await expect(page.getByTestId('empty-value-selection')).toHaveText('selection: "billing"')
+        await emptyValueList.locator('[role="option"]', { hasText: 'Billing' }).click()
+        await expect(page.getByTestId('empty-value-selection')).toHaveText('selection: null')
 
         tracker.assertClean()
       } finally {

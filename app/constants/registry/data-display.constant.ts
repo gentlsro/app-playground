@@ -177,4 +177,16 @@ export const DATA_DISPLAY_COMPONENTS: PlaygroundComponentMeta[] = [
     keywords: ['calendar', 'planner', 'week', 'month', 'timeline', 'resources', 'schedule', 'events', 'agenda', 'time grid', 'all-day', 'drag', 'resize', 'temporal'],
     related: ['date-picker'],
   },
+  {
+    id: 'timeline',
+    name: 'Timeline',
+    tag: '<Timeline />',
+    category: 'data-display',
+    categoryLabel: 'Data Display',
+    path: '/components/timeline',
+    description: 'Dated events on a vertical or horizontal rail with status markers, arrow-key navigation, relative time labels and an activity feed with load more.',
+    icon: 'i-lucide:git-commit-vertical',
+    keywords: ['timeline', 'activity', 'feed', 'history', 'events', 'steps', 'process', 'roadmap', 'status', 'load more', 'temporal'],
+    related: ['stepper', 'event-calendar', 'list'],
+  },
 ]

@@ -2,6 +2,18 @@ import type { PlaygroundComponentMeta } from '~/types/playground.type'
 
 export const UTILITIES_COMPONENTS: PlaygroundComponentMeta[] = [
   {
+    id: 'corner-shape',
+    name: 'CornerShape',
+    tag: 'corner-shape',
+    category: 'utilities',
+    categoryLabel: 'Utilities & Pickers',
+    path: '/components/corner-shape',
+    description: 'CSS corner-shape lab: squircles, bevels and scoops on the radius tokens, compared with round corners on real components.',
+    icon: 'i-lucide:squircle',
+    keywords: ['corner', 'corner-shape', 'squircle', 'superellipse', 'radius', 'border-radius', 'bevel', 'scoop', 'notch', 'theme'],
+    related: ['corner-resize'],
+  },
+  {
     id: 'draggable-container',
     name: 'DraggableContainer',
     tag: '<DraggableContainer />',

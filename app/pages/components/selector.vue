@@ -51,6 +51,7 @@ const sectionLinks = [
   { id: 'async-and-create', title: 'Async search & creatable options' },
   { id: 'add-config', title: 'addConfig (validate, transform & noLocalAdd)' },
   { id: 'custom-rendering', title: 'Custom options, groups & footer' },
+  { id: 'forms-and-late-options', title: 'Native forms & late options' },
 ]
 
 const options = [
@@ -402,6 +403,39 @@ function handleAddCustomStatus() {
   ]
   selectedStatus.value = id
 }
+
+// Section 4: Native forms & late options
+const selectedOwners = ref<number[]>([])
+const ownersFormData = ref('(not submitted)')
+
+async function loadOwners(payload: { search?: string }) {
+  const query = (payload.search ?? '').trim().toLowerCase()
+
+  await new Promise(resolve => setTimeout(resolve, 120))
+
+  const matches = directoryPeople.filter(person => person.name.toLowerCase().includes(query))
+
+  return { data: matches.slice(0, 25), count: matches.length }
+}
+
+function handleOwnersSubmit(ev: Event) {
+  const formData = new FormData(ev.target as HTMLFormElement)
+
+  ownersFormData.value = [...formData.entries()].map(([key, value]) => `${key}=${value}`).join('&') || '(empty)'
+}
+
+const regionOptions = [
+  { id: 'eu', label: 'Europe' },
+  { id: 'us', label: 'United States' },
+  { id: 'apac', label: 'Asia Pacific' },
+]
+
+const lateRegions = ref<typeof regionOptions>([])
+const selectedRegion = ref<string>()
+
+// The same options added in place: `push` keeps the array the Selector got
+const pushedRegions = ref<typeof regionOptions>([])
+const selectedPushedRegion = ref<string>()
 </script>
 
 <template>
@@ -845,6 +879,125 @@ function handleAddCustomStatus() {
 
             <span class="model-readout">
               status: {{ JSON.stringify(selectedStatus) }} · custom stages added: {{ manageStatusClicks }}
+            </span>
+          </div>
+        </div>
+      </PlaygroundSection>
+
+      <PlaygroundSection
+        id="forms-and-late-options"
+        title="Native forms & late options"
+        description="With name, a native form submits one hidden input per selected key. Picked labels stay after a remote search replaces the options. preselectFirst picks once, also when the options come later."
+      >
+        <div class="section-grid">
+          <form
+            class="demo-block"
+            data-testid="selector-form"
+            @submit.prevent="handleOwnersSubmit"
+          >
+            <span class="demo-label">Remote multi-select with name="owners"</span>
+
+            <Selector
+              v-model="selectedOwners"
+              name="owners"
+              label="Owners"
+              placeholder="Search people..."
+              option-key="id"
+              option-label="name"
+              emit-key
+              multi
+              clearable
+              no-filter
+              :load-data="{ fnc: loadOwners, onSearch: 150 }"
+            />
+
+            <div class="demo-header">
+              <span class="model-readout">
+                selected: {{ JSON.stringify(selectedOwners) }}
+              </span>
+              <Btn
+                type="submit"
+                size="xs"
+                outlined
+                no-uppercase
+                label="Submit form"
+              />
+            </div>
+
+            <span
+              class="model-readout"
+              data-testid="selector-form-data"
+            >
+              form data: {{ ownersFormData }}
+            </span>
+          </form>
+
+          <div class="demo-block">
+            <div class="demo-header">
+              <span class="demo-label">preselectFirst with options passed later</span>
+              <Btn
+                size="xs"
+                outlined
+                no-uppercase
+                label="Load regions"
+                :disabled="lateRegions.length > 0"
+                @click="lateRegions = regionOptions"
+              />
+            </div>
+
+            <Selector
+              v-model="selectedRegion"
+              data-testid="late-options-selector"
+              name="region"
+              label="Region"
+              placeholder="Waiting for regions..."
+              :options="lateRegions"
+              option-key="id"
+              option-label="label"
+              emit-key
+              clearable
+              preselect-first
+            />
+
+            <span
+              class="model-readout"
+              data-testid="late-options-value"
+            >
+              region: {{ JSON.stringify(selectedRegion) }}
+            </span>
+          </div>
+
+          <div class="demo-block">
+            <div class="demo-header">
+              <span class="demo-label">preselectFirst with options pushed in place</span>
+              <Btn
+                size="xs"
+                outlined
+                no-uppercase
+                label="Push regions"
+                :disabled="pushedRegions.length > 0"
+                @click="pushedRegions.push(...regionOptions)"
+              />
+            </div>
+
+            <Selector
+              v-model="selectedPushedRegion"
+              data-testid="pushed-options-selector"
+              label="Region"
+              placeholder="Waiting for regions..."
+              :options="pushedRegions"
+              option-key="id"
+              option-label="label"
+              emit-key
+              clearable
+              preselect-first
+            />
+
+            <span
+              class="model-readout"
+              data-testid="pushed-options-value"
+            >
+              region: {{ JSON.stringify(selectedPushedRegion) }}
             </span>
           </div>
         </div>

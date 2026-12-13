@@ -7,7 +7,7 @@ test('mixed Zod fields focus in order, accept a file by keyboard and reset', asy
   const section = page.getByTestId('section-validated-form')
   const submit = section.locator('[data-cy="save-button"]')
   const name = section.locator('input[name="name"]')
-  const country = section.getByRole('combobox', { name: 'Country' })
+  const country = section.locator('[data-slot="control"][role="combobox"][aria-label="Country"]')
   const file = section.getByRole('group', { name: 'Supporting document' })
   const errors = section.locator('[data-slot="error"]')
   await expect(section.locator('[data-slot="label"][data-required]')).toHaveCount(3)

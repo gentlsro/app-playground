@@ -16,9 +16,11 @@ Emojione for flags. For names supplied at runtime use `IconRenderer`. Keep the
 four-collection convention local to this repo. Run `bun run test:run tests/nuxt/layer-icons.spec.ts`
 when changing icons or their dependencies.
 
-When completing a new playground example, add it to the appropriate navigation
-group in `app/layouts/default.vue`, including meaningful query variants. Verify
-its localized link before reporting the example ready; do this automatically.
+When completing a new playground example, register it so it appears once in
+the appropriate navigation group (`app/constants/registry`). Keep one navigation
+entry per example: put variants in the page's presets or query parameters, not
+in the navigation. Verify its localized link before reporting the example ready;
+do this automatically.
 
 Run `bun run catalog Checkbox` or `bun run catalog useSearching` with the
 registered name for component contracts, utility signatures and source paths.

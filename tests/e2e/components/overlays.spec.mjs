@@ -1089,3 +1089,246 @@ test.describe('Gentl UI Overlay & Notification Components', () => {
     })
   })
 })
+
+test.describe('AnchoredMenuBtn', () => {
+  /** The button's place in the open menu (its copy, or its close button) sits exactly where the button is */
+  async function expectCopyOverButton(page, button) {
+    const copy = page.locator('[data-slot="anchored-menu-panel"] [data-slot="anchor"]')
+    await expect(copy).toBeVisible()
+
+    const [buttonBox, copyBox] = [await button.boundingBox(), await copy.boundingBox()]
+    expect(Math.abs(copyBox.x - buttonBox.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(copyBox.y - buttonBox.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(copyBox.width - buttonBox.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(copyBox.height - buttonBox.height)).toBeLessThanOrEqual(1)
+  }
+
+  test('opens over its button, selects, closes from the copy and returns the focus', async ({ page }) => {
+    const guard = attachRuntimeGuards(page)
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await gotoHydrated(page, '/components/anchored-menu-btn')
+
+      const button = page.getByTestId('demo-anchored-menu-btn')
+      const panel = page.locator('[data-slot="anchored-menu-panel"]')
+
+      await button.click()
+      await expect(panel).toHaveAttribute('data-side', 'bottom')
+      await expect(panel).toHaveAttribute('data-align', 'start')
+      await expectCopyOverButton(page, button)
+
+      await page.locator('[data-slot="menu"]').getByRole('button', { name: 'Table' }).click()
+      await expect(panel).toHaveCount(0)
+      await expect(page.getByTestId('model-value')).toContainText('view: table')
+
+      // The copy closes the menu
+      await button.click()
+      await page.locator('[data-slot="anchored-menu-btn-copy"]').click()
+      await expect(panel).toHaveCount(0)
+
+      // A labeled button opening leftwards keeps its label, its icon turns into the close icon
+      const sort = page.locator('[data-slot="anchored-menu-btn"]', { hasText: 'Priority' })
+      await sort.click()
+      await expect(panel).toHaveAttribute('data-align', 'end')
+      const labeledClose = panel.locator('[data-slot="anchor"] [data-slot="close"]')
+      await expect(labeledClose).toHaveAccessibleName('Close Priority')
+      await expect(labeledClose).toContainText('Priority')
+      await expectCopyOverButton(page, sort)
+      await labeledClose.click()
+      await expect(panel).toHaveCount(0)
+
+      // From the keyboard the focus moves to the copy, and Escape brings it back
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('[data-slot="anchored-menu-btn-copy"]')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(panel).toHaveCount(0)
+      await expect(button).toBeFocused()
+
+      guard.assertClean()
+    } finally {
+      guard.dispose()
+    }
+  })
+
+  test('flips and realigns at the viewport edges and stays aligned in sticky and transformed containers', async ({ page }) => {
+    const guard = attachRuntimeGuards(page)
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await gotoHydrated(page, '/components/anchored-menu-btn')
+
+      const panel = page.locator('[data-slot="anchored-menu-panel"]')
+
+      // Bottom-right of the box at the bottom of the viewport: upwards, from the button's right corner
+      const edge = page.getByTestId('edge-bottom-right')
+      await edge.evaluate(el => el.scrollIntoView({ block: 'end' }))
+      await edge.click()
+      await expect(panel).toHaveAttribute('data-side', 'top')
+      await expect(panel).toHaveAttribute('data-align', 'end')
+      await expectCopyOverButton(page, edge)
+
+      // Opening from its end corner, the button's place is the close button: no second one in the row
+      const closeButtons = panel.locator('[data-slot="close"]')
+      await expect(closeButtons).toHaveCount(1)
+      await expect(panel.locator('[data-slot="anchor"] [data-slot="close"]')).toBeVisible()
+      await expect(panel.locator('[data-slot="anchored-menu-btn-copy"]')).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(panel).toHaveCount(0)
+
+      for (const id of ['container-clipped', 'container-transformed', 'container-sticky']) {
+        const button = page.getByTestId(id)
+        await button.scrollIntoViewIfNeeded()
+        await button.click()
+        await expectCopyOverButton(page, button)
+        await page.keyboard.press('Escape')
+        await expect(panel).toHaveCount(0)
+      }
+
+      guard.assertClean()
+    } finally {
+      guard.dispose()
+    }
+  })
+
+  test('a quick close during opening leaves the button usable, and the next opening lines up', async ({ page }) => {
+    const guard = attachRuntimeGuards(page)
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await gotoHydrated(page, '/components/anchored-menu-btn')
+
+      const panel = page.locator('[data-slot="anchored-menu-panel"]')
+
+      for (const [button, align] of [
+        [page.getByTestId('demo-anchored-menu-btn'), 'start'],
+        [page.locator('[data-slot="anchored-menu-btn"]', { hasText: 'Priority' }), 'end'],
+      ]) {
+        // Closed between the steps that line the opening menu up: the closed state isn't written over
+        for (const ticks of [0, 1, 2, 4, 8, 16]) {
+          await button.evaluate(async (el, count) => {
+            el.focus()
+            el.click()
+
+            // (Escape reaches the menu once its panel is in the page)
+            while (!document.querySelector('[data-slot="anchored-menu-panel"]')) {
+              await Promise.resolve()
+            }
+
+            for (let i = 0; i < count; i++) {
+              await Promise.resolve()
+            }
+
+            el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+          }, ticks)
+          await expect(panel).toHaveCount(0)
+          await expect(button).toHaveCSS('visibility', 'visible')
+          await expect(button).toHaveAttribute('data-state', 'closed')
+        }
+
+        // From the keyboard, the focus stays on the button
+        await button.focus()
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('Escape')
+        await expect(panel).toHaveCount(0)
+        await expect(button).toHaveCSS('visibility', 'visible')
+        await expect(button).toBeFocused()
+
+        await button.click()
+        await expect(panel).toHaveAttribute('data-align', align)
+        await expectCopyOverButton(page, button)
+        await page.keyboard.press('Escape')
+        await expect(panel).toHaveCount(0)
+      }
+
+      guard.assertClean()
+    } finally {
+      guard.dispose()
+    }
+  })
+
+  test('names its panel and grows a label-only close copy instead of truncating it', async ({ page }) => {
+    const guard = attachRuntimeGuards(page)
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await gotoHydrated(page, '/components/anchored-menu-btn')
+
+      const panel = page.locator('[data-slot="anchored-menu-panel"]')
+
+      // The panel is named by its title
+      await page.getByTestId('demo-anchored-menu-btn').click()
+      await expect(page.getByRole('dialog', { name: 'View' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(panel).toHaveCount(0)
+
+      // A label-only button opening leftwards: its copy keeps the whole label next to the close icon
+      const group = page.getByTestId('group-menu-btn')
+      await group.click()
+      await expect(panel).toHaveAttribute('data-align', 'end')
+      await expect(page.getByRole('dialog', { name: 'Group by' })).toBeVisible()
+
+      const close = panel.locator('[data-slot="anchor"] [data-slot="close"]')
+      await expect(close).toHaveAccessibleName('Close Group: Status')
+      await expect(close).not.toHaveAttribute('aria-expanded')
+      await expect(close).toContainText('Group: Status')
+
+      const isTruncated = await close.evaluate(el => {
+        return [el, ...el.querySelectorAll('*')].some(node => node.scrollWidth > node.clientWidth + 1)
+      })
+      expect(isTruncated).toBe(false)
+
+      // (wider than the button, its end still over the button's end)
+      const [buttonBox, closeBox] = [await group.boundingBox(), await close.boundingBox()]
+      expect(closeBox.width).toBeGreaterThan(buttonBox.width)
+      expect(Math.abs((closeBox.x + closeBox.width) - (buttonBox.x + buttonBox.width))).toBeLessThanOrEqual(1)
+      expect(Math.abs(closeBox.y - buttonBox.y)).toBeLessThanOrEqual(1)
+
+      await close.click()
+      await expect(panel).toHaveCount(0)
+
+      guard.assertClean()
+    } finally {
+      guard.dispose()
+    }
+  })
+
+  test('sub-panel swaps the copy for a back button, and a small screen opens a dialog', async ({ page }) => {
+    const guard = attachRuntimeGuards(page)
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await gotoHydrated(page, '/components/anchored-menu-btn')
+
+      const sprint = page.getByTestId('sprint-menu-btn')
+      await sprint.click()
+      await page.getByTestId('sprint-new').click()
+      await expect(page.getByTestId('sprint-back')).toBeVisible()
+      await expect(page.locator('[data-slot="anchored-menu-btn-copy"]')).toHaveCount(0)
+      await page.getByTestId('sprint-back').click()
+      await expect(page.locator('[data-slot="anchored-menu-btn-copy"]')).toBeVisible()
+      await page.keyboard.press('Escape')
+
+      // A dialog on a small screen: the button stays visible, no copy, the title in the dialog's header
+      await page.setViewportSize({ width: 420, height: 800 })
+      const button = page.getByTestId('demo-anchored-menu-btn')
+      await button.scrollIntoViewIfNeeded()
+      await button.click()
+      await expect(page.getByRole('dialog').getByText('View', { exact: true })).toBeVisible()
+      await expect(page.locator('[data-slot="anchored-menu-btn-copy"]')).toHaveCount(0)
+      await expect(button).toHaveCSS('visibility', 'visible')
+      await page.keyboard.press('Escape')
+
+      // noClose hides the dialog's close button too
+      await gotoHydrated(page, '/components/anchored-menu-btn?noClose=true')
+      await page.getByTestId('demo-anchored-menu-btn').click()
+      await expect(page.getByRole('dialog').getByText('View', { exact: true })).toBeVisible()
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Close' })).toHaveCount(0)
+
+      guard.assertClean()
+    } finally {
+      guard.dispose()
+    }
+  })
+})

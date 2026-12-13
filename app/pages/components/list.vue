@@ -48,6 +48,8 @@ const sectionLinks = [
   { id: 'drag-and-drop', title: 'Drag-and-drop reordering' },
   { id: 'large-drag-and-drop', title: 'Large scrollable list with drag-and-drop (60 items)' },
   { id: 'custom-rows-and-search', title: 'Custom rows, external search & states' },
+  { id: 'remote-loading', title: 'Remote loading & failed loads' },
+  { id: 'adding-and-empty-value', title: 'Adding without selection & emptyValue' },
 ]
 
 const demoItems: DemoRow[] = [
@@ -257,6 +259,42 @@ const customLoading = ref(false)
 const customEmpty = ref(false)
 
 const visibleMembers = computed(() => (customEmpty.value ? [] : memberItems))
+
+// Section 4: Remote loading & failed loads (`?listFail=1` makes the first page fail)
+const REMOTE_PAGE_SIZE = 15
+const remoteCities = Array.from({ length: 45 }, (_, idx) => ({
+  id: `city-${idx + 1}`,
+  label: `City #${String(idx + 1).padStart(2, '0')}`,
+}))
+
+const route = useRoute()
+const remoteFails = ref(route.query.listFail === '1')
+const remoteLastError = ref<string>()
+
+async function loadRemoteCities(payload: IListFetchPayload) {
+  await new Promise(resolve => setTimeout(resolve, 250))
+
+  if (remoteFails.value) {
+    throw new Error('The demo server is unavailable')
+  }
+
+  const from = payload.options?.fetchMore ? payload.options.items?.length ?? 0 : 0
+
+  return { data: remoteCities.slice(from, from + REMOTE_PAGE_SIZE), count: remoteCities.length }
+}
+
+function handleRemoteError(error: unknown) {
+  remoteLastError.value = error instanceof Error ? error.message : String(error)
+}
+
+// Section 5: Adding without selection & emptyValue
+const tagItems = [
+  { id: 'urgent', label: 'Urgent' },
+  { id: 'billing', label: 'Billing' },
+  { id: 'feedback', label: 'Feedback' },
+]
+const addedTags = ref<IListItemToAdd[]>([])
+const emptyValueSelection = ref<string | null>('billing')
 
 function getInitials(name: string): string {
   return name
@@ -640,6 +678,85 @@ function getInitials(name: string): string {
                 </div>
               </template>
             </List>
+          </div>
+        </div>
+      </PlaygroundSection>
+
+      <PlaygroundSection
+        id="remote-loading"
+        title="Remote loading & failed loads"
+        description="Load pages with loadData.fnc (15 of 45 per page). Turn on failures to see the error state with Retry; a failed next page keeps the loaded rows. Open the page with ?listFail=1 to fail the first page."
+      >
+        <div class="split-layout">
+          <div class="list-frame list-frame--tall">
+            <List
+              data-testid="remote-list"
+              list-id="playground-remote-list"
+              :load-data="{ fnc: loadRemoteCities }"
+              :search-config="{ enabled: false, inputProps: { autofocus: false } }"
+              :sorting-config="{ enabled: false }"
+              @error:load="handleRemoteError"
+            />
+          </div>
+
+          <div class="side-panel">
+            <Toggle
+              v-model="remoteFails"
+              size="sm"
+              label="Fail requests"
+            />
+            <span
+              class="model-readout"
+              data-testid="remote-error"
+            >
+              error:load: {{ remoteLastError ?? 'none' }}
+            </span>
+          </div>
+        </div>
+      </PlaygroundSection>
+
+      <PlaygroundSection
+        id="adding-and-empty-value"
+        title="Adding without selection & emptyValue"
+        description="With addConfig enabled and the selection off, choosing the new-item row adds the tag and clears the search. The second List clears to selectionConfig.emptyValue (null) instead of undefined."
+      >
+        <div class="split-layout">
+          <div class="list-frame">
+            <List
+              v-model:added-items="addedTags"
+              data-testid="add-list"
+              list-id="playground-add-list"
+              :items="tagItems"
+              :add-config="{ enabled: true }"
+              :search-config="{ enabled: true, inputProps: { autofocus: false, placeholder: 'Type a new tag...' } }"
+              @add:item="logEvent('add:item', $event.ref)"
+            />
+          </div>
+
+          <div class="list-frame">
+            <List
+              v-model:selection="emptyValueSelection"
+              data-testid="empty-value-list"
+              list-id="playground-empty-value-list"
+              :items="tagItems"
+              :selection-config="{ enabled: true, emitKey: true, emptyValue: null }"
+              :search-config="{ enabled: false, inputProps: { autofocus: false } }"
+            />
+          </div>
+
+          <div class="side-panel">
+            <span
+              class="model-readout"
+              data-testid="added-tags"
+            >
+              added: {{ JSON.stringify(addedTags.map(tag => tag.label)) }}
+            </span>
+            <span
+              class="model-readout"
+              data-testid="empty-value-selection"
+            >
+              selection: {{ JSON.stringify(emptyValueSelection) }}
+            </span>
           </div>
         </div>
       </PlaygroundSection>

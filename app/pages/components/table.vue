@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PlaygroundControl, PlaygroundPreset } from '~/types/playground.type'
 import { PLAYGROUND_COMPONENTS } from '~/constants/playground-registry.constant'
+import TableDialogSection from '~/components/playground/table/TableDialogSection.vue'
 import TableEditingSection from '~/components/playground/table/TableEditingSection.vue'
 import TableFilteringSection from '~/components/playground/table/TableFilteringSection.vue'
 import TableGroupingSection from '~/components/playground/table/TableGroupingSection.vue'
@@ -351,6 +352,7 @@ const sectionLinks = [
   { id: 'editing', title: 'Editing & row detail' },
   { id: 'selection', title: 'Selection & bulk actions' },
   { id: 'layouts-loading', title: 'Layouts, pinning & loading' },
+  { id: 'dialog', title: 'Table in a dialog' },
 ]
 
 function handleRowClick(payload: { row?: EmployeeRow }) {
@@ -445,6 +447,14 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
         description="Column chooser, frozen columns and pinned row actions, in-memory saved layouts, responsive card view, infinite scroll fetch-more, loading, and empty states."
       >
         <TableLayoutsLoadingSection />
+      </PlaygroundSection>
+
+      <PlaygroundSection
+        id="dialog"
+        title="Table in a dialog"
+        description="A table inside a form in a dialog: its column drawer opens in the dialog, Escape closes only the drawer, and Ctrl+Enter applies the columns without submitting the form."
+      >
+        <TableDialogSection />
       </PlaygroundSection>
     </template>
   </ComponentPlayground>

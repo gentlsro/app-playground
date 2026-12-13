@@ -5,7 +5,7 @@ import { createResolver } from 'nuxt/kit'
 const connectedLibs = connectLibs()
 
 const { resolve } = createResolver(import.meta.url)
-const uiRevision = '933b9a5838ca812b20f86a371b16999621219b91'
+const uiRevision = '41b9ce1eb01fc81ea44767a6e41113b8cadfd769'
 const hasLocalLayers = ['UI', 'Utilities'].every(name => existsSync(resolve(`./packages/${name}/nuxt.config.ts`)))
 const hasExtendedUI = existsSync(resolve('./packages/ExtendedUI/nuxt.config.ts'))
 
@@ -114,7 +114,8 @@ export default defineNuxtConfig({
 
   fonts: {
     defaults: {
-      weights: [400, 600, 700],
+      // (500 for `font-medium` labels: Btn, Chip, ButtonGroup)
+      weights: [400, 500, 600, 700],
       styles: ['normal', 'italic'],
     },
   },

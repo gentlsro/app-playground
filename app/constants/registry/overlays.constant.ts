@@ -72,6 +72,18 @@ export const OVERLAYS_COMPONENTS: PlaygroundComponentMeta[] = [
     related: ['menu', 'dialog'],
   },
   {
+    id: 'anchored-menu-btn',
+    name: 'AnchoredMenuBtn',
+    tag: '<AnchoredMenuBtn />',
+    category: 'overlays',
+    categoryLabel: 'Overlays',
+    path: '/components/anchored-menu-btn',
+    description: 'Toolbar button that becomes the header of its own menu, flipping and realigning at viewport edges.',
+    icon: 'i-lucide:square-menu',
+    keywords: ['menu', 'button', 'toolbar', 'popover', 'anchored', 'view switch', 'dropdown', 'overlay'],
+    related: ['menu-proxy', 'menu', 'btn'],
+  },
+  {
     id: 'confirmation',
     name: 'Confirmation',
     tag: '<Confirmation />',
