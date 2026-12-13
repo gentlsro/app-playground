@@ -262,6 +262,7 @@ function handleCellClick(payload: {
         id="configuration"
         title="Configuration & aggregators"
         description="Switch row, column, and measure layouts, change SummaryEnum aggregators (SUM, AVERAGE, MEDIAN, COUNT), add derived summaryFormat measures, or open the built-in drag-and-drop configuration menu."
+        defer-height="36rem"
       >
         <PivotConfigurationSection />
       </PlaygroundSection>
@@ -270,6 +271,7 @@ function handleCellClick(payload: {
         id="filters-sorting"
         title="Filters, ordering & formatting"
         description="Active row, column, and filter-only field conditions with distinct value pickers, numeric vs locale key ordering, and custom PivotItem value formatting."
+        defer-height="36rem"
       >
         <PivotFiltersSortingSection />
       </PlaygroundSection>
@@ -278,6 +280,7 @@ function handleCellClick(payload: {
         id="dates-timezone"
         title="Date grouping & time zone"
         description="SSR-safe static ISO dates grouped as wall-clock calendar days, UTC instants in the active display time zone, or year-month buckets."
+        defer-height="36rem"
       >
         <PivotDatesTimezoneSection />
       </PlaygroundSection>
@@ -286,6 +289,7 @@ function handleCellClick(payload: {
         id="export-and-events"
         title="Export & click inspection"
         description="Built-in XLSX, CSV, and JSON export (current collapsed view or raw source rows), live exposed-store view snapshot, and detailed @click:row / @click:cell payload inspection."
+        defer-height="36rem"
       >
         <PivotExportEventsSection />
       </PlaygroundSection>

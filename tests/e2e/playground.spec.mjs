@@ -276,6 +276,53 @@ test.describe('Gentl UI Playground', () => {
     }
   })
 
+  test('mounts deferred examples on scroll, keyboard focus or section navigation and retains edits', async ({ page }) => {
+    const errors = []
+    page.on('pageerror', err => errors.push(err.message))
+    await gotoHydrated(page, '/components/btn')
+    await page.getByTestId('sidebar-item-selector').click()
+    await expect(page.getByTestId('demo-selector')).toBeVisible()
+
+    const forms = page.locator('#forms-and-late-options')
+    const tocLink = page.getByTestId('playground-toc').locator('a[href="#forms-and-late-options"]')
+    await expect(tocLink).toBeVisible()
+    await expect(forms.getByRole('heading')).toBeAttached()
+    await expect(forms.getByTestId('late-options-selector')).toHaveCount(0)
+
+    const addConfig = page.locator('#add-config')
+    await addConfig.locator('a[href="#add-config"]').evaluate(link => link.focus({ preventScroll: true }))
+    await expect(addConfig.getByRole('combobox', { name: 'Validated tags' })).toBeAttached()
+
+    const remote = page.locator('#async-and-create')
+    await remote.scrollIntoViewIfNeeded()
+    await expect(remote.getByRole('combobox', { name: 'Directory owner' })).toBeVisible()
+    await tocLink.click()
+    await expect(page).toHaveURL(/#forms-and-late-options$/)
+    const loadRegions = forms.getByRole('button', { name: 'Load regions' })
+    await expect(loadRegions).toBeInViewport()
+    await loadRegions.click()
+    await expect(page.getByTestId('late-options-value')).toHaveText('region: "eu"')
+    await page.getByTestId('demo-selector').scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('late-options-value')).toHaveText('region: "eu"')
+    expect(errors).toEqual([])
+  })
+
+  test('serves complete Selector HTML and hydrates direct section links', async ({ page }) => {
+    const errors = []
+    page.on('pageerror', err => errors.push(err.message))
+    page.on('console', msg => {
+      if (msg.type() === 'error' || /hydration mismatch/i.test(msg.text())) {
+        errors.push(msg.text())
+      }
+    })
+
+    const response = await page.request.get('/components/selector')
+    expect(await response.text()).toContain('data-testid="late-options-selector"')
+    await gotoHydrated(page, '/components/selector#forms-and-late-options')
+    await expect(page.getByRole('button', { name: 'Load regions' })).toBeInViewport()
+    expect(errors).toEqual([])
+  })
+
   for (const category of CATEGORIES) {
     const items = ALL_COMPONENTS.filter(item => item.category === category)
 
@@ -287,7 +334,9 @@ test.describe('Gentl UI Playground', () => {
         page.on('pageerror', err => errors.push(err.message))
 
         await gotoHydrated(page, item.path)
-        await expect(page.getByTestId('playground-stage'), `Stage missing on ${item.path}`).toBeVisible()
+        // Choice alignment renders a comparison grid in place of the interactive stage.
+        const stage = item.id === 'choice-alignment' ? 'choice-alignment' : 'playground-stage'
+        await expect(page.getByTestId(stage), `Stage missing on ${item.path}`).toBeVisible()
         expect(errors, `Runtime errors on ${item.path}`).toEqual([])
 
         page.removeAllListeners('pageerror')

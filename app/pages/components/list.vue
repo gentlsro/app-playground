@@ -363,6 +363,7 @@ function getInitials(name: string): string {
         id="selection-and-groups"
         title="Grouped multi-select & disabled items"
         description="Combine groupBy, #item-group headers, multi-select checkboxes, and disabledFnc (Legumes are disabled)."
+        defer-height="26rem"
       >
         <div class="split-layout">
           <div class="list-frame list-frame--tall">
@@ -442,6 +443,7 @@ function getInitials(name: string): string {
         id="drag-and-drop"
         title="Drag-and-drop reordering"
         description="Enable reorderable with sortingConfig.enabled set to false so dragged rows keep their updated order."
+        defer-height="26rem"
       >
         <div class="split-layout">
           <div class="list-frame list-frame--tall">
@@ -501,6 +503,7 @@ function getInitials(name: string): string {
         id="large-drag-and-drop"
         title="Large scrollable list with drag-and-drop (60 items)"
         description="Test dragging and edge auto-scrolling across a 60-item virtualized/scrollable List with search and multi-select enabled."
+        defer-height="26rem"
       >
         <div class="split-layout">
           <div class="list-frame list-frame--large">
@@ -586,6 +589,7 @@ function getInitials(name: string): string {
         id="custom-rows-and-search"
         title="Custom rows, external search & states"
         description="Drive a List from an external search input (searchConfig.hidden), render rich #item rows with #above/#below chrome, and toggle loading or empty data."
+        defer-height="26rem"
       >
         <div class="custom-list-wrap">
           <div class="external-toolbar">
@@ -686,6 +690,7 @@ function getInitials(name: string): string {
         id="remote-loading"
         title="Remote loading & failed loads"
         description="Load pages with loadData.fnc (15 of 45 per page). Turn on failures to see the error state with Retry; a failed next page keeps the loaded rows. Open the page with ?listFail=1 to fail the first page."
+        defer-height="26rem"
       >
         <div class="split-layout">
           <div class="list-frame list-frame--tall">
@@ -719,6 +724,7 @@ function getInitials(name: string): string {
         id="adding-and-empty-value"
         title="Adding without selection & emptyValue"
         description="With addConfig enabled and the selection off, choosing the new-item row adds the tag and clears the search. The second List clears to selectionConfig.emptyValue (null) instead of undefined."
+        defer-height="26rem"
       >
         <div class="split-layout">
           <div class="list-frame">

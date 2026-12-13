@@ -3,17 +3,44 @@ type IProps = {
   id?: string
   title: string
   description?: string
+  /** Reserve this height and mount the example near the viewport on client navigation. */
+  deferHeight?: string
 }
 
 const props = defineProps<IProps>()
-
+const sectionEl = useTemplateRef<HTMLElement>('sectionEl')
 const fallbackId = useId()
 const headingId = computed(() => (props.id ? `${props.id}-title` : `${fallbackId}-title`))
+
+// Hydrate the complete server HTML. Only new sections on client navigation can defer.
+const nuxtApp = useNuxtApp()
+const isHydrating = nuxtApp.isHydrating && nuxtApp.payload.serverRendered
+const isContentMounted = ref(!props.deferHeight || import.meta.server || isHydrating)
+
+if (!isContentMounted.value) {
+  const route = useRoute()
+  const { stop, isSupported } = useIntersectionObserver(sectionEl, entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      isContentMounted.value = true
+    }
+  }, { rootMargin: '200px 0px' })
+
+  watchEffect(() => {
+    const canDefer = props.deferHeight && isSupported.value
+    const isTarget = props.id && route.hash === `#${props.id}`
+
+    if (isContentMounted.value || !canDefer || isTarget) {
+      isContentMounted.value = true
+      stop()
+    }
+  })
+}
 </script>
 
 <template>
   <section
     :id="id"
+    ref="sectionEl"
     class="playground-section"
     :aria-labelledby="headingId"
     :data-testid="id ? `section-${id}` : undefined"
@@ -27,6 +54,7 @@ const headingId = computed(() => (props.id ? `${props.id}-title` : `${fallbackId
           v-if="id"
           :href="`#${id}`"
           class="playground-section-anchor"
+          @focus="isContentMounted = true"
         >
           {{ title }}
           <span
@@ -46,8 +74,11 @@ const headingId = computed(() => (props.id ? `${props.id}-title` : `${fallbackId
       </p>
     </div>
 
-    <div class="playground-section-body">
-      <slot />
+    <div
+      class="playground-section-body"
+      :style="isContentMounted ? undefined : { minHeight: deferHeight }"
+    >
+      <slot v-if="isContentMounted" />
     </div>
   </section>
 </template>
@@ -81,7 +112,8 @@ const headingId = computed(() => (props.id ? `${props.id}-title` : `${fallbackId
   color: inherit;
   text-decoration: none;
 
-  &:hover .playground-section-hash {
+  &:hover .playground-section-hash,
+  &:focus-visible .playground-section-hash {
     opacity: 1;
   }
 }

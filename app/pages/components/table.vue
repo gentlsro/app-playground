@@ -413,6 +413,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
         id="filtering"
         title="Filtering & QueryBuilder"
         description="Pin a column filter to keep it here. Try a salary band or a start date, then show filter details to edit the conditions."
+        defer-height="40rem"
       >
         <TableFilteringSection />
       </PlaygroundSection>
@@ -421,6 +422,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
         id="grouping"
         title="Grouping & aggregates"
         description="Multi-level groupBy with date and band granularities, custom column groupings, sticky group rows, summary aggregates, and a totals footer."
+        defer-height="40rem"
       >
         <TableGroupingSection />
       </PlaygroundSection>
@@ -429,6 +431,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
         id="editing"
         title="Editing & row detail"
         description="Inline single-cell and transactional full-row editing with custom editors and error rollback, paired with async expandable #row-detail panels."
+        defer-height="40rem"
       >
         <TableEditingSection />
       </PlaygroundSection>
@@ -437,6 +440,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
         id="selection"
         title="Selection & bulk actions"
         description="Multi-row and single-row selection with conditional disabled rows, header select-all, toolbar selection menu, and a live bulk action bar."
+        defer-height="40rem"
       >
         <TableSelectionSection />
       </PlaygroundSection>
@@ -445,6 +449,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
         id="layouts-loading"
         title="Layouts, pinning & loading"
         description="Column chooser, frozen columns and pinned row actions, in-memory saved layouts, responsive card view, infinite scroll fetch-more, loading, and empty states."
+        defer-height="40rem"
       >
         <TableLayoutsLoadingSection />
       </PlaygroundSection>
@@ -453,6 +458,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
         id="dialog"
         title="Table in a dialog"
         description="A table inside a form in a dialog: its column drawer opens in the dialog, Escape closes only the drawer, and Ctrl+Enter applies the columns without submitting the form."
+        defer-height="7rem"
       >
         <TableDialogSection />
       </PlaygroundSection>

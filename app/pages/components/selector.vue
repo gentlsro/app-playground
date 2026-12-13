@@ -487,6 +487,7 @@ const selectedPushedRegion = ref<string>()
         id="multi-and-chips"
         title="Multi-select & custom chips"
         description="Customize selected chips with #selection-item, control wrapped chip rows with maxChipsRows, or switch to a horizontal scroller with useScroller."
+        defer-height="15rem"
       >
         <div class="section-grid">
           <div class="demo-block">
@@ -580,6 +581,7 @@ const selectedPushedRegion = ref<string>()
         id="async-and-create"
         title="Async search & creatable options"
         description="Load paginated remote options with debounced search via loadData + noFilter, or allow creating missing options inline via listProps.addConfig."
+        defer-height="15rem"
       >
         <div class="section-grid">
           <div class="demo-block">
@@ -647,6 +649,7 @@ const selectedPushedRegion = ref<string>()
         id="add-config"
         title="addConfig (validate, transform & noLocalAdd)"
         description="Exercise every List addConfig option through Selector: ArkType validationSchema (try typing 'a' or '$$'), transformAddedItem (auto Title-Case + custom-* ID), keepAddedItems toggle, and noLocalAdd parent-managed creation."
+        defer-height="17rem"
       >
         <div class="section-grid">
           <div class="demo-block">
@@ -756,6 +759,7 @@ const selectedPushedRegion = ref<string>()
         id="custom-rendering"
         title="Custom options, groups & footer"
         description="Compose rich option rows with #option, group headers with listProps.groupBy and #option-group, and menu chrome with #menu-above and #menu-below."
+        defer-height="15rem"
       >
         <div class="section-grid">
           <div class="demo-block">
@@ -888,6 +892,7 @@ const selectedPushedRegion = ref<string>()
         id="forms-and-late-options"
         title="Native forms & late options"
         description="With name, a native form submits one hidden input per selected key. Picked labels stay after a remote search replaces the options. preselectFirst picks once, also when the options come later."
+        defer-height="17rem"
       >
         <div class="section-grid">
           <form
