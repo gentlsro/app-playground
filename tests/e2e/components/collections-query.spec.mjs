@@ -255,8 +255,18 @@ test.describe('Collections & Query Components (Batch 2)', () => {
         })
         await expect(asyncReadout).toContainText('requests: 2')
 
+        // An empty remote result must release the height of the last page of options.
+        const search = openMenu.locator('input[data-cy="list-search"]')
+        const fullHeight = (await openMenu.boundingBox()).height
+        await search.fill('nonexistent')
+        await expect(openMenu.getByText('No data', { exact: true })).toBeVisible()
+        await expect.poll(async () => (await openMenu.boundingBox()).height).toBeLessThan(fullHeight / 2)
+        await search.clear()
+        await expect(openMenu.locator('[data-cy="item-selectable"]').first()).toBeVisible()
+        await expect.poll(async () => (await openMenu.boundingBox()).height).toBeGreaterThan(fullHeight / 2)
+
         // Remote search query
-        await openMenu.locator('input[data-cy="list-search"]').fill('Person 99')
+        await search.fill('Person 99')
         await expect(asyncReadout).toContainText('query: Person 99')
         await expect(openMenu.locator('[data-cy="item-selectable"]')).toHaveCount(1)
         await openMenu.locator('[data-cy="item-selectable"]').first().click()

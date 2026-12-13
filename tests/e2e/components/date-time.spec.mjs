@@ -397,6 +397,11 @@ test.describe('Date, Time & Calendar Components', () => {
         await waitForStableBox(scroller)
 
         await expect(scroller).toHaveCSS('border-top-width', '0px')
+        for (const name of ['Hour', 'Minute']) {
+          const wheel = page.getByRole('listbox', { name, exact: true })
+          await expect(wheel).toBeVisible()
+          await expect(wheel.getByRole('option').first()).toHaveCSS('font-size', '14px')
+        }
         const field = page.getByTestId('demo-time-input')
         const clear = await field.getByRole('button', { name: 'Clear' }).boundingBox()
         const clock = await field.locator('[data-slot="picker-icon"]').boundingBox()
@@ -510,6 +515,8 @@ test.describe('Date, Time & Calendar Components', () => {
         // (the UI's own dialog layer: Nuxt's dev onboarding panel is a role="dialog" too)
         const dialog = page.locator('dialog.dialog-layer[open]').first()
         await assertFitsViewport(dialog, 'Mobile TimeInput dialog')
+        await expect(dialog.locator('[data-slot="wheel-title"]:visible')).toHaveCount(0)
+        await expect(dialog.getByRole('listbox', { name: 'Hour', exact: true })).toBeVisible()
         await expect(input).not.toBeFocused()
 
         // Touch hour/minute header inputs are symmetrically aligned
