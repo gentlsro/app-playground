@@ -413,6 +413,24 @@ test.describe('Collections & Query Components (Batch 2)', () => {
     })
   })
 
+  for (const component of ['list', 'tree']) {
+    test(`${component} overlays its scrollbar on hover and hides it on exit without resizing rows`, async ({ page }) => {
+      await gotoHydrated(page, `/components/${component}`)
+      const demo = page.getByTestId(`demo-${component}`)
+      const viewport = demo.locator('[data-slot="virtual-scroller"]')
+      const bar = demo.locator('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]')
+      await expect(viewport).toHaveCSS('scrollbar-width', 'none')
+      const width = await viewport.evaluate(el => el.clientWidth)
+      await viewport.hover()
+      await expect(bar).toHaveCSS('opacity', '1')
+      await page.mouse.wheel(0, 100)
+      await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+      await page.getByTestId('playground-brand').hover()
+      await expect(bar).toHaveCSS('opacity', '0')
+      expect(await viewport.evaluate(el => el.clientWidth)).toBe(width)
+    })
+  }
+
   test.describe('List', () => {
     test('supports bounded scrolling, single/multi selection, search, disabled rows, DnD reorder, and external search', async ({ page }) => {
       const tracker = trackErrors(page)

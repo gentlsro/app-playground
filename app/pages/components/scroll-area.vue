@@ -406,7 +406,8 @@ function scrollDynamicToBottom() {
 .scroll-row-detail {
   font-size: 0.75rem;
   color: var(--color-muted);
-  white-space: nowrap;
+  text-align: end;
+  text-wrap: balance;
 }
 
 .wide-grid {

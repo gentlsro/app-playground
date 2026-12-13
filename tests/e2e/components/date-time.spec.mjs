@@ -903,12 +903,22 @@ test.describe('Date, Time & Calendar Components', () => {
         expect(columnCount).toBe(3)
 
         // Active highlight on June
-        await expect(grid.getByRole('button', { name: 'June' })).toHaveClass(/(?:^|\s)is-selected(?:\s|$)/)
+        const june = grid.getByRole('button', { name: 'June' })
+        const selectedColor = await june.evaluate(el => getComputedStyle(el).backgroundColor)
+        await expect(june).toHaveClass(/(?:^|\s)is-selected(?:\s|$)/)
 
-        // Click March updates active highlight and readout
-        await grid.getByRole('button', { name: 'March' }).click()
-        await expect(grid.getByRole('button', { name: 'March' })).toHaveClass(/(?:^|\s)is-selected(?:\s|$)/)
-        await expect(grid.getByRole('button', { name: 'June' })).not.toHaveClass(/(?:^|\s)is-selected(?:\s|$)/)
+        // A pressed month stays put, even after any press transition finishes.
+        const march = grid.getByRole('button', { name: 'March' })
+        await march.hover()
+        const resting = await march.boundingBox()
+        await page.mouse.down()
+        await march.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)))
+        expect(await march.boundingBox()).toEqual(resting)
+        await page.mouse.up()
+        await expect(march).toHaveClass(/(?:^|\s)is-selected(?:\s|$)/)
+        await expect(june).not.toHaveClass(/(?:^|\s)is-selected(?:\s|$)/)
+        // The highlight transfers immediately, even when clicking faster than a color transition.
+        expect(await march.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(selectedColor)
         await expect(readout).toContainText('March 2026')
 
         // Keyboard accessibility: buttons are focusable (no tabindex="-1") and activate with Enter

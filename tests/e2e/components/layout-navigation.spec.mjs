@@ -178,8 +178,10 @@ test.describe('Gentl UI Layout & Navigation Components', () => {
       await expect(demoCollapse).toHaveAttribute('data-state', 'open')
 
       // Loading and no-expand-icon presets
+      const headerHeight = (await header.boundingBox()).height
       await page.getByTestId('preset-loading').click()
-      await expect(demoCollapse.locator('[data-slot="right"] [data-slot="loader"], [data-slot="right"] .loader-block, [data-slot="right"] svg').first()).toBeVisible()
+      await expect(header.locator('[data-slot="loader"]')).toBeVisible()
+      expect((await header.boundingBox()).height).toBe(headerHeight)
 
       await page.getByTestId('preset-no-icon').click()
       await expect(demoCollapse.locator('[data-slot="expand-icon"]')).toHaveCount(0)
