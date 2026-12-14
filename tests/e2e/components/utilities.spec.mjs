@@ -5,7 +5,7 @@ import { gotoHydrated } from '../navigation.mjs'
 async function waitForPickerRest(scroller) {
   let last
   await expect.poll(async () => {
-    const top = await scroller.evaluate(el => new Promise(resolve => setTimeout(() => resolve(el.scrollTop), 150)))
+    const top = await scroller.evaluate(el => new Promise(resolve => setTimeout(resolve, 150)).then(() => el.scrollTop))
     const rested = top === last
     last = top
 
@@ -590,11 +590,18 @@ test.describe('Gentl UI Utility Components', () => {
         await drum.locator('.time-drum-col').nth(2).locator('[role="option"]', { hasText: 'AM' }).click()
         await expect(pill).toContainText('01:30 AM (01:30)')
 
-        // Dark mode shade styling switches cleanly
+        // The wheel is transparent: the selected option stands out by its text colour, which follows the theme
+        const optionColors = () => picker.evaluate(el => ({
+          selected: getComputedStyle(el.querySelector('[role="option"][aria-selected="true"]')).color,
+          other: getComputedStyle(el.querySelector('[role="option"]:not([aria-selected="true"])')).color,
+        }))
+        const light = await optionColors()
+        expect(light.selected).not.toBe(light.other)
         await page.getByTestId('theme-toggle').click()
         await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true)
-        const darkShadeBg = await picker.locator('.scroll-picker__shade--top').evaluate(el => getComputedStyle(el).backgroundColor)
-        expect(darkShadeBg).not.toBe('rgba(255, 255, 255, 0.8)')
+        const dark = await optionColors()
+        expect(dark.selected).not.toBe(dark.other)
+        expect(dark.selected).not.toBe(light.selected)
         await page.getByTestId('theme-toggle').click()
 
         guard.assertClean()

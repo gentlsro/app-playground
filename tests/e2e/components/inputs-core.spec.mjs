@@ -548,7 +548,7 @@ test.describe('Core Inputs & Form Components', () => {
       await expect(unitEl).toContainText('minutes')
 
       // Clearing resets ms cleanly and keeps valid unit label
-      await wrapper.locator('[data-slot="addon"] button').filter({ hasNotText: /minute/i }).first().click()
+      await wrapper.getByRole('button', { name: 'Clear' }).click()
       await expect(input).toHaveValue('')
       await expect(humanReadout).toContainText('—')
       await expect(unitEl).toContainText('minutes')
