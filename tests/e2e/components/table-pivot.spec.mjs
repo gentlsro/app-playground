@@ -823,6 +823,43 @@ test.describe('Table Component E2E', () => {
     await expect(alert).toHaveCount(0)
   })
 
+  test('stage presets add and drop the selection column, and the copy button overlays the value', async ({ page }) => {
+    const collector = attachErrorCollector(page)
+    await page.setViewportSize({ width: 1920, height: 1000 })
+    await gotoHydrated(page, '/components/table')
+
+    const table = page.locator('[data-slot="table"]').first()
+    const firstRow = table.locator('.tr[data-view="row"]').first()
+    const presets = page.getByRole('button', { name: 'Multi-select', exact: true }).first()
+
+    // Selection switched on after the table mounted
+    await expect(firstRow.locator('[data-field="_selectable"]')).toHaveCount(0)
+    await presets.click()
+    await expect(firstRow.locator('[data-field="_selectable"] [data-slot="checkbox"]')).toBeVisible()
+    await expect(table.locator('.th[data-column="_selectable"] [role="checkbox"]')).toBeVisible()
+    await page.getByRole('button', { name: 'Default', exact: true }).first().click()
+    await expect(firstRow.locator('[data-field="_selectable"]')).toHaveCount(0)
+
+    // The Multi-select preset shows copy buttons: one floats over the value, inside the cell, without squeezing it
+    await presets.click()
+    const cell = firstRow.locator('.td[data-field="department"]')
+    const value = cell.locator('span').first()
+    const width = await value.evaluate(el => el.getBoundingClientRect().width)
+    await cell.hover()
+    const copyBtn = cell.locator('.copy-btn')
+    await expect(copyBtn).toBeVisible()
+    const box = await copyBtn.evaluate(el => {
+      const btn = el.getBoundingClientRect()
+      const td = el.closest('.td').getBoundingClientRect()
+
+      return { position: getComputedStyle(el).position, inside: btn.left >= td.left && btn.right <= td.right }
+    })
+    expect(box).toEqual({ position: 'absolute', inside: true })
+    expect(await value.evaluate(el => el.getBoundingClientRect().width)).toBe(width)
+
+    collector.assertClean()
+  })
+
   test('selection section: toolbar selection menu, header select-all skipping locked rows, single-select & card-view locked row guard', async ({ page }) => {
     const collector = attachErrorCollector(page)
     await page.setViewportSize({ width: 1440, height: 900 })
