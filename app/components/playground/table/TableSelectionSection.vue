@@ -6,27 +6,47 @@ type InvoiceRow = {
   amount: number
   status: 'pending' | 'approved' | 'archived'
   locked: boolean
+  note: string
+}
+
+type InvoiceLine = {
+  id: string
+  item: string
+  quantity: number
 }
 
 function createInitialInvoices(): InvoiceRow[] {
   return [
-    { id: 101, code: 'INV-2025-101', customer: 'Nordic Cloud AB', amount: 18400, status: 'pending', locked: false },
-    { id: 102, code: 'INV-2025-102', customer: 'Alpen Robotics GmbH', amount: 24900, status: 'pending', locked: false },
-    { id: 103, code: 'INV-2025-103', customer: 'Tagus Logistics Lda', amount: 9750, status: 'approved', locked: false },
-    { id: 104, code: 'INV-2025-104', customer: 'Vltava Systems s.r.o.', amount: 31200, status: 'approved', locked: true },
-    { id: 105, code: 'INV-2025-105', customer: 'Kanto Sensors Co.', amount: 14600, status: 'pending', locked: false },
-    { id: 106, code: 'INV-2025-106', customer: 'Baltic Maritime AS', amount: 22100, status: 'archived', locked: false },
-    { id: 107, code: 'INV-2025-107', customer: 'Helvetia Bio AG', amount: 42500, status: 'pending', locked: false },
-    { id: 108, code: 'INV-2025-108', customer: 'Solis Energy S.A.', amount: 16300, status: 'approved', locked: true },
-    { id: 109, code: 'INV-2025-109', customer: 'Danube Retail Kft.', amount: 11850, status: 'pending', locked: false },
-    { id: 110, code: 'INV-2025-110', customer: 'Fjord Analytics AS', amount: 28900, status: 'pending', locked: false },
+    { id: 101, code: 'INV-2025-101', customer: 'Nordic Cloud AB', amount: 18400, status: 'pending', locked: false, note: 'Quarterly cloud hosting, paid by transfer' },
+    { id: 102, code: 'INV-2025-102', customer: 'Alpen Robotics GmbH', amount: 24900, status: 'pending', locked: false, note: 'Robot arm service visit and spare parts' },
+    { id: 103, code: 'INV-2025-103', customer: 'Tagus Logistics Lda', amount: 9750, status: 'approved', locked: false, note: 'Freight Lisbon to Rotterdam, two pallets' },
+    { id: 104, code: 'INV-2025-104', customer: 'Vltava Systems s.r.o.', amount: 31200, status: 'approved', locked: true, note: 'Annual support, locked after audit' },
+    { id: 105, code: 'INV-2025-105', customer: 'Kanto Sensors Co.', amount: 14600, status: 'pending', locked: false, note: 'Sensor batch for the Osaka line' },
+    { id: 106, code: 'INV-2025-106', customer: 'Baltic Maritime AS', amount: 22100, status: 'archived', locked: false, note: 'Archived: duplicate of a cancelled order' },
+    { id: 107, code: 'INV-2025-107', customer: 'Helvetia Bio AG', amount: 42500, status: 'pending', locked: false, note: 'Lab equipment lease, second instalment' },
+    { id: 108, code: 'INV-2025-108', customer: 'Solis Energy S.A.', amount: 16300, status: 'approved', locked: true, note: 'Solar panel maintenance, locked after audit' },
+    { id: 109, code: 'INV-2025-109', customer: 'Danube Retail Kft.', amount: 11850, status: 'pending', locked: false, note: 'Retail displays for the spring campaign' },
+    { id: 110, code: 'INV-2025-110', customer: 'Fjord Analytics AS', amount: 28900, status: 'pending', locked: false, note: 'Analytics workshop and reporting setup' },
   ]
 }
 
 const rows = ref<InvoiceRow[]>(createInitialInvoices())
+
+// Each invoice's lines show in its row detail, in a table with its own selection
+const LINE_ITEMS = ['Licence', 'Service', 'Shipping']
+const lineSelection = ref<Record<number, string[] | undefined>>({})
+
+function getInvoiceLines(invoice: InvoiceRow): InvoiceLine[] {
+  return LINE_ITEMS.map((item, index) => ({ id: `${invoice.id}-${index + 1}`, item, quantity: index + 1 }))
+}
+
+const lineColumns: TableColumn<InvoiceLine>[] = [
+  new TableColumn<InvoiceLine>({ field: 'item', label: 'Line', dataType: 'string', width: '160px' }),
+  new TableColumn<InvoiceLine>({ field: 'quantity', label: 'Quantity', dataType: 'number', width: '100px' }),
+]
 const selection = ref<Array<string | number>>([101, 102])
 const multiSelect = ref(true)
-const lastBulkAction = ref('Select rows or use header Select All (locked rows stay disabled)')
+const lastBulkAction = ref('Drag over the checkboxes or Shift-click to select a range (locked rows stay disabled)')
 
 const columns: TableColumn<InvoiceRow>[] = [
   new TableColumn<InvoiceRow>({
@@ -35,6 +55,7 @@ const columns: TableColumn<InvoiceRow>[] = [
     dataType: 'string',
     width: '140px',
     alwaysVisible: true,
+    frozen: true,
   }),
   new TableColumn<InvoiceRow>({
     field: 'customer',
@@ -59,6 +80,13 @@ const columns: TableColumn<InvoiceRow>[] = [
     label: 'Locked',
     dataType: 'boolean',
     width: '95px',
+  }),
+  new TableColumn<InvoiceRow>({
+    field: 'note',
+    label: 'Note',
+    dataType: 'string',
+    width: '640px',
+    minWidth: 640,
   }),
 ]
 
@@ -251,6 +279,22 @@ function getRowClass(row: IItem) {
           </Menu>
         </template>
 
+        <template #row-detail="{ row }">
+          <div class="lines-frame">
+            <Table
+              v-model:selection="lineSelection[row.id]"
+              :rows="getInvoiceLines(row)"
+              :columns="lineColumns"
+              :features="[]"
+              :split-rows="[]"
+              :selection-config="{ enabled: true, emitKey: true, multi: true }"
+              :modifiers="{ useUrl: false }"
+              no-state
+              :storage-key="null"
+            />
+          </div>
+        </template>
+
         <template #status="{ value }">
           <Badge
             :label="String(value)"
@@ -264,6 +308,7 @@ function getRowClass(row: IItem) {
     <div class="section-readout">
       <span>selected keys: {{ JSON.stringify(selectedIds) }}</span>
       <span>action: {{ lastBulkAction }}</span>
+      <span>line keys: {{ JSON.stringify(Object.values(lineSelection).flat().filter(Boolean)) }}</span>
     </div>
   </div>
 </template>
@@ -321,6 +366,12 @@ function getRowClass(row: IItem) {
   border-radius: 0.5rem;
   border: 1px solid var(--color-line-soft);
   background-color: var(--color-surface);
+}
+
+.lines-frame {
+  display: flex;
+  height: 12rem;
+  flex-direction: column;
 }
 
 .section-readout {

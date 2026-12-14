@@ -883,6 +883,151 @@ test.describe('Table Component E2E', () => {
     collector.assertClean()
   })
 
+  test('selection section: dragging over the checkboxes and Shift-click select ranges', async ({ page }) => {
+    const collector = attachErrorCollector(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await gotoHydrated(page, '/components/table')
+
+    const section = page.locator('#selection')
+    await section.scrollIntoViewIfNeeded()
+    const table = section.locator('[data-slot="table"]')
+    const readout = section.locator('.section-readout')
+    const rows = table.locator('.tr[data-view="row"]')
+    const checkbox = index => rows.nth(index).locator('[data-field="_selectable"]')
+
+    async function center(index) {
+      const box = await checkbox(index).boundingBox()
+
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+
+    async function press(index) {
+      const { x, y } = await center(index)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+    }
+
+    async function moveTo(index, steps = 4) {
+      const { x, y } = await center(index)
+      await page.mouse.move(x + 30, y, { steps })
+    }
+
+    await expect(readout).toContainText('selected keys: [101,102]')
+
+    // A plain click still toggles one row
+    await checkbox(2).click()
+    await expect(readout).toContainText('selected keys: [101,102,103]')
+    await checkbox(2).click()
+    await expect(readout).toContainText('selected keys: [101,102]')
+
+    // A drag from a checked row clears the rows it passes
+    await press(0)
+    await moveTo(2)
+    await expect(rows.nth(1)).not.toHaveAttribute('data-selected')
+    await expect(readout).toContainText('selected keys: [101,102]')
+    await page.mouse.up()
+    await expect(readout).toContainText('selected keys: []')
+
+    // A fast jump fills the rows in between; the locked row #104 stays out; the selection changes on release
+    await press(0)
+    await moveTo(5, 1)
+    await expect(rows.nth(2)).toHaveAttribute('data-selected', 'true')
+    await expect(rows.nth(4)).toHaveAttribute('data-selected', 'true')
+    await expect(rows.nth(3)).not.toHaveAttribute('data-selected')
+    await expect(readout).toContainText('selected keys: []')
+    await page.mouse.up()
+    await expect(readout).toContainText('selected keys: [101,102,103,105,106]')
+
+    // Dragging back leaves the rows the drag no longer covers as they were
+    await press(0)
+    await moveTo(5)
+    await moveTo(1)
+    await expect(rows.nth(4)).toHaveAttribute('data-selected', 'true')
+    await page.mouse.up()
+    await expect(readout).toContainText('selected keys: [103,105,106]')
+
+    // Escape puts the rows back
+    await press(0)
+    await moveTo(2)
+    await expect(rows.nth(0)).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('Escape')
+    await expect(rows.nth(0)).not.toHaveAttribute('data-selected')
+    await page.mouse.up()
+    await expect(readout).toContainText('selected keys: [103,105,106]')
+
+    // Shift-click gives the rows from the last checkbox clicked the state the clicked one gets
+    await checkbox(0).click()
+    await expect(readout).toContainText('selected keys: [103,105,106,101]')
+    await checkbox(5).click({ modifiers: ['Shift'] })
+    await expect(readout).toContainText('selected keys: []')
+    await checkbox(4).click({ modifiers: ['Shift'] })
+    await expect(readout).toContainText('selected keys: [101,102,103,105]')
+
+    // Resting near the bottom edge scrolls the rows, and the drag takes in the rows that scroll under the pointer
+    const scroller = await table.locator('[data-slot="content"]').boundingBox()
+    await press(6)
+    await page.mouse.move(scroller.x + 30, scroller.y + scroller.height - 8, { steps: 4 })
+    await expect(rows.filter({ hasText: 'INV-2025-110' })).toHaveAttribute('data-selected', 'true')
+    await page.mouse.up()
+    await expect(readout).toContainText('selected keys: [101,102,103,105,107,109,110]')
+
+    collector.assertClean()
+  })
+
+  test('selection section: a range drag keeps a pinned table scrolled sideways and works in a nested table', async ({ page }) => {
+    const collector = attachErrorCollector(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await gotoHydrated(page, '/components/table')
+
+    const section = page.locator('#selection')
+    await section.scrollIntoViewIfNeeded()
+    const table = section.locator('[data-slot="table"]').first()
+    const scroller = table.locator('[data-slot="virtual-scroller"]').first()
+    const readout = section.locator('.section-readout')
+    const rows = scroller.locator('.tr[data-view="row"]:not([data-slot="detail"] .tr)')
+
+    async function drag(from, to) {
+      const start = await from.boundingBox()
+      const end = await to.boundingBox()
+      await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 4 })
+      await page.waitForTimeout(300)
+      await page.mouse.up()
+    }
+
+    await expect(readout).toContainText('selected keys: [101,102]')
+
+    // The pinned checkbox column sits at the left edge: the drag scrolls no columns sideways
+    await expect.poll(() => scroller.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    await scroller.evaluate(el => {
+      el.scrollLeft = 120
+    })
+    const checkbox = index => rows.nth(index).locator('[data-field="_selectable"] [data-slot="checkbox"]')
+    await drag(checkbox(2), checkbox(4))
+    await expect(readout).toContainText('selected keys: [101,102,103,105]')
+    expect(await scroller.evaluate(el => el.scrollLeft)).toBe(120)
+    await scroller.evaluate(el => {
+      el.scrollLeft = 0
+    })
+
+    // A table in a row detail selects its own range, and the outer selection stays
+    await rows.nth(0).locator('[data-field="_expandable"] button').click()
+    const lines = section.locator('[data-slot="detail"] [data-slot="table"]')
+    const line = index => lines.locator('.tr[data-view="row"]').nth(index).locator('[data-field="_selectable"] [data-slot="checkbox"]')
+    await expect(line(2)).toBeVisible()
+    await drag(line(0), line(2))
+    await expect(readout).toContainText('line keys: ["101-1","101-2","101-3"]')
+    await expect(readout).toContainText('selected keys: [101,102,103,105]')
+
+    await line(0).click()
+    await expect(readout).toContainText('line keys: ["101-2","101-3"]')
+    await line(2).click({ modifiers: ['Shift'] })
+    await expect(readout).toContainText('line keys: []')
+
+    collector.assertClean()
+  })
+
   test('layouts, column chooser, resizing, card view, loading, empty state, fetch-more and dark/light alignment', async ({ page }) => {
     const collector = attachErrorCollector(page)
     await page.setViewportSize({ width: 1440, height: 900 })

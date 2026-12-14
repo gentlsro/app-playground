@@ -439,7 +439,7 @@ function handleRowClick(payload: { row?: EmployeeRow }) {
       <PlaygroundSection
         id="selection"
         title="Selection & bulk actions"
-        description="Multi-row and single-row selection with conditional disabled rows, header select-all, toolbar selection menu, and a live bulk action bar."
+        description="Multi-row and single-row selection with conditional disabled rows, drag and Shift-click ranges over the checkboxes, header select-all, toolbar selection menu, and a live bulk action bar."
         defer-height="40rem"
       >
         <TableSelectionSection />
