@@ -225,6 +225,17 @@ const bookings = ref<IEventCalendarEvent[]>(week([
   { id: 'b-interview', title: 'Interview', day: 1, from: '09:00', to: '10:00' },
   { id: 'b-retro', title: 'Retro', day: 2, from: '14:00', to: '15:30' },
 ]))
+
+// Section: clinic appointments with a three-line #event slot that drops to one line when compact
+const appointments = ref<IEventCalendarEvent[]>(week([
+  { id: 'a-massage', title: 'Back and neck massage', client: 'Martin Black', day: 0, from: '09:30', to: '10:00' },
+  { id: 'a-massage-2', title: 'Back and neck massage', client: 'Eva Cook', day: 0, from: '10:00', to: '10:45' },
+  { id: 'a-call', title: 'Follow-up call', client: 'Tom Gray', day: 1, from: '08:15', to: '08:30', color: 'secondary' },
+  { id: 'a-taping', title: 'Kinesio taping', client: 'Kate Hall', day: 1, from: '09:00', to: '09:30', color: 'secondary' },
+  { id: 'a-physio', title: 'Physiotherapy, first exam', client: 'Ann Lee', day: 2, from: '08:00', to: '09:00', color: 'positive' },
+  { id: 'a-physio-2', title: 'Physiotherapy, first exam', client: 'Paul Moss', day: 2, from: '09:00', to: '10:00', color: 'positive' },
+  { id: 'a-group', title: 'Group exercise', client: 'Sue Park', day: 2, from: '10:00', to: '11:00', color: 'positive', variant: 'outline' },
+]))
 </script>
 
 <template>
@@ -365,11 +376,62 @@ const bookings = ref<IEventCalendarEvent[]>(week([
           no-now-indicator
         />
       </PlaygroundSection>
+
+      <PlaygroundSection
+        id="appointments"
+        title="Appointments with a three-line event"
+        description="The #event slot shows time, service and client; compact tells it the event is too short for more than one line."
+      >
+        <EventCalendar
+          v-model="appointments"
+          data-testid="appointments-calendar"
+          :date="WEEK"
+          :time-zone="TIME_ZONE"
+          view="days"
+          :views="[]"
+          :days="3"
+          :start-hour="8"
+          :end-hour="12"
+          :hour-height="60"
+          hour-format="24h"
+          no-header
+          no-now-indicator
+          readonly
+        >
+          <template #event="{ event, timeLabel, compact }">
+            <span
+              class="appointment"
+              :class="{ 'appointment--compact': compact }"
+            >
+              <span class="font-semibold">{{ timeLabel }}</span>
+              <span class="truncate">{{ event?.title }}</span>
+              <span
+                v-if="!compact"
+                class="truncate opacity-80"
+              >{{ event?.client }}</span>
+            </span>
+          </template>
+        </EventCalendar>
+      </PlaygroundSection>
     </template>
   </ComponentPlayground>
 </template>
 
 <style scoped lang="scss">
+.appointment {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  font-size: calc(11.5 / 16 * 1rem);
+  line-height: 1.3;
+
+  &--compact {
+    flex-direction: row;
+    gap: 0.375rem;
+    white-space: nowrap;
+  }
+}
+
 .stage-stack {
   display: flex;
   width: 100%;
