@@ -44,6 +44,37 @@ function trackErrors(page, options = {}) {
 
 test.describe('Collections & Query Components (Batch 2)', () => {
   test.describe('Selector', () => {
+    test('keeps the menu edges on the field edges at fractional positions', async ({ page }) => {
+      await gotoHydrated(page, '/components/selector')
+
+      const field = page.locator('[data-onboarding="selector"]').first()
+      const menu = page.locator('.selector-menu:visible').first()
+
+      // Rounding the menu's left alone moves its right border a pixel in (x.4) or out (x.5)
+      for (const [offset, width] of [[0.4, 447.2], [0.5, 447.6]]) {
+        await field.evaluate((el, { offset, width }) => {
+          Object.assign(el.style, { position: 'relative', left: '0', width: `${width}px`, maxWidth: 'none' })
+          const { x } = el.getBoundingClientRect()
+          el.style.left = `${Math.ceil(x) - x + offset}px`
+        }, { offset, width })
+
+        await field.click({ position: { x: 100, y: 30 } })
+        await expect(menu).toBeVisible()
+
+        await expect.poll(() => menu.evaluate(el => {
+          const anchor = [...document.querySelectorAll('[style*="anchor-name"]')]
+            .find(node => node.style.anchorName.includes(el.style.positionAnchor))
+          const field = anchor.getBoundingClientRect()
+          const popup = el.getBoundingClientRect()
+
+          return Math.max(Math.abs(popup.left - field.left), Math.abs(popup.right - field.right))
+        })).toBeLessThan(0.05)
+
+        await page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
+      }
+    })
+
     test('only outlined fields extend their border around the attached popup', async ({ page }) => {
       const tracker = trackErrors(page)
 
