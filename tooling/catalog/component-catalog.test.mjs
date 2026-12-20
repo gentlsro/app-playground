@@ -151,15 +151,23 @@ test('packaged Vue examples compile and bind the declared required props and mod
     assert.deepEqual(compiled.errors, [])
     const tag = template.ast.children.find(child => child.tag === entry.name)
     assert.ok(tag, entry.name)
-    const bound = tag.props.map(prop => {
+    const camelCase = value => value.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
+    const bound = tag.props.flatMap(prop => {
       if (prop.name === 'model') {
-        const name = prop.arg?.content ?? 'modelValue'
+        const name = camelCase(prop.arg?.content ?? 'modelValue')
         assert.ok(entry.models.includes(name), name)
 
-        return name
+        return [name]
+      }
+      if (prop.type === 7 && prop.name !== 'bind') {
+        return []
+      }
+      const raw = prop.arg?.content ?? prop.name
+      if (raw === 'class' || raw === 'style' || raw.startsWith('aria-') || raw.startsWith('data-')) {
+        return []
       }
 
-      return prop.arg?.content ?? prop.name
+      return [camelCase(raw)]
     })
     for (const name of bound) {
       assert.ok(entry.props.includes(name), `${entry.name}.${name}`)
@@ -205,35 +213,31 @@ test('editable inputs publish the shared contract and their own configuration ke
 
 test('validation lookups expose both submit shapes and rank above incidental recipe matches', () => {
   const [options, result, error, path] = lookup('ValidationOptions', 'SchemaValidation', 'ExtendedError', 'ValidationPath')
-  const [key, depth, schema, structure, ark, zod] = lookup(
+  const [key, depth, schema, structure, meta] = lookup(
     'FieldKey',
     'PreviousDepth',
     'SchemaType',
     'ValidationErrorsStructure',
-    'IArkResult',
-    'IZodNewResult',
+    'ValidationMeta',
   )
   assert.match(key.declaration, /keyof T/)
   assert.match(depth.declaration, /never, 0/)
   assert.match(schema.declaration, /Type \| z.ZodType/)
   assert.match(structure.declaration, /byScopeByPath:/)
   assert.match(result.declaration, /Ref<ValidationErrorsStructure>/)
-  assert.match(ark.declaration, /IArkResult = ValidationMeta/)
-  assert.match(zod.declaration, /IZodNewResult = ValidationMeta/)
+  assert.match(meta.declaration, /isRequired: boolean/)
   assert.match(error.declaration, /\$path: string/)
   assert.match(path.declaration, /ValidationPath<Item/)
-  for (const name of ['useZod', 'useArk']) {
-    const api = utilities.find(item => item.name === name)
-    assert.equal(api.contracts.ValidationOptions, options.declaration)
-    assert.equal(api.contracts.SchemaValidation, result.declaration)
-    assert.match(api.usage, /validation.getMeta/)
-  }
+  const api = utilities.find(item => item.name === 'useValidation')
+  assert.equal(api.contracts.ValidationOptions, options.declaration)
+  assert.equal(api.contracts.SchemaValidation, result.declaration)
+  assert.match(api.usage, /validation.getMeta/)
   assert.match(options.declaration, /immediate\?: boolean/)
   assert.match(result.declaration, /errors: ExtendedError\[\]/)
   assert.match(result.declaration, /errors: string\[\]/)
-  assert.ok(!utilities.some(item => item.name === 'isFieldGetter'))
+  assert.ok(!utilities.some(item => ['isFieldGetter', 'useArk', 'useZod', 'useValidationResult'].includes(item.name)))
   for (const query of ['form validation', 'required field']) {
     const names = lookup('--search', query).slice(0, 5).map(item => item.name)
-    assert.ok(names.includes('useZod') && names.includes('useArk'))
+    assert.ok(names.includes('useValidation'))
   }
 })

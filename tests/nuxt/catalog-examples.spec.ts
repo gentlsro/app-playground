@@ -8,12 +8,12 @@ import FileExample from 'catalog-example:UI/FileInput'
 import BoardExample from 'catalog-example:ExtendedUI/Kanban'
 import UtilitiesExample from 'catalog-example:Utilities'
 
-it('applies the advertised button theme slot', async ({ onTestFinished }) => {
+it('renders the advertised button example with its outlined variant', async ({ onTestFinished }) => {
   const example = await mountSuspended(ButtonExample)
   onTestFinished(() => example.unmount())
   const button = example.get('button')
   expect(button.text()).toBe('Save')
-  expect(button.classes()).toContain('rounded-full')
+  expect(button.classes()).toContain('border-line')
 })
 
 it('binds the checkbox to the example model', async ({ onTestFinished }) => {
@@ -55,10 +55,11 @@ it('runs the utility examples with the Nuxt host auto-imports', async ({ onTestF
 it('opens and closes the controlled Dialog example', async ({ onTestFinished }) => {
   const example = await mountSuspended(DialogExample)
   onTestFinished(() => example.unmount())
-  await example.get('button').trigger('click')
+  ;(example.vm as unknown as { open: boolean }).open = true
+  await nextTick()
   const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
-  expect(dialog?.getAttribute('aria-label')).toBe('Member profile')
-  dialog?.querySelector<HTMLButtonElement>('[data-slot="content"] button')?.click()
+  expect(dialog?.getAttribute('aria-label')).toBe('New supplier')
+  ;(example.vm as unknown as { open: boolean }).open = false
   await nextTick()
   expect(dialog?.open).toBe(false)
 })

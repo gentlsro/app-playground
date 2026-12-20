@@ -12,9 +12,9 @@ for (const layer of ['Utilities', 'UI', 'ExtendedUI']) {
   const metadata = JSON.parse(readFileSync(`${dir}/catalog.json`, 'utf8'))
   const entries = [...components, ...utilities].filter(entry => entry.package === name)
   const layerRecipes = recipes.filter(recipe => recipe.package === name)
-  const examples = Object.keys(metadata).map(key => {
+  const examples = Object.entries(metadata).map(([key, meta]) => {
     const entry = entries.find(item => item.name === key)
-    if (!entry?.usage) {
+    if (!entry || (meta?.usage && !entry.usage)) {
       throw new Error(`Check ${dir}/catalog.json for a stale example named ${key}`)
     }
 

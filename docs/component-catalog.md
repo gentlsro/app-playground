@@ -9,7 +9,7 @@ bun run catalog Kanban
 bun run catalog List useSearching notify
 bun run catalog useSearching
 bun run catalog --search "form validation"
-bun run catalog useZod useArk
+bun run catalog useValidation
 bun run catalog ValidationOptions SchemaValidation ExtendedError ValidationPath
 bun run catalog --search "file upload"
 bun run catalog 'shared/utils/$t#$t'

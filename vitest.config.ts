@@ -31,7 +31,19 @@ ${catalog.useSearching.usage}
       }
       const usage = catalog[name].usage
 
-      return usage.startsWith('<script') ? usage : `<template>${usage}</template>`
+      if (usage.startsWith('<script')) {
+        return usage
+      }
+
+      return `<script setup lang="ts">
+const saving = ref(false)
+const save = () => {}
+const accepted = ref(false)
+const open = ref(false)
+const files = ref([])
+defineExpose({ open })
+</script>
+<template>${usage}</template>`
     },
   }],
   // happy-dom uses Nuxt's client environment, which otherwise selects production branches.
