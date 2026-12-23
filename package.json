@@ -33,6 +33,8 @@
     "deps:pin": "node scripts/layer-dependencies.mjs --pin",
     "test:layers": "node --test tooling/layers/*.test.mjs",
     "test:consumers": "node scripts/test-consumers.mjs",
+    "layers:pack": "node scripts/pack-layers.mjs",
+    "test:consumers:packed": "node scripts/test-consumers.mjs --packed",
     "test:consumers:candidate": "node scripts/test-consumers.mjs --candidate",
     "test:consumers:remote": "node scripts/test-consumers.mjs --remote"
   },
@@ -40,6 +42,8 @@
     "@floating-ui/dom": "1.8.0",
     "@floating-ui/vue": "2.0.1",
     "@pinia/nuxt": "1.0.4",
+    "@shikijs/core": "4.3.1",
+    "@shikijs/engine-javascript": "4.3.1",
     "@shikijs/themes": "4.3.1",
     "@tiptap/core": "3.30.6",
     "@tiptap/extension-code": "3.30.6",

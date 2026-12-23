@@ -8,6 +8,8 @@
         "@floating-ui/dom": "1.8.0",
         "@floating-ui/vue": "2.0.1",
         "@pinia/nuxt": "1.0.4",
+        "@shikijs/core": "4.3.1",
+        "@shikijs/engine-javascript": "4.3.1",
         "@shikijs/themes": "4.3.1",
         "@tiptap/core": "3.30.6",
         "@tiptap/extension-code": "3.30.6",

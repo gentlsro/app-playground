@@ -1,40 +1,54 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 
 import { layers, syncDependencies } from '../tooling/layers/dependencies.mjs'
+import { packageNames, packLayers } from '../tooling/layers/pack.mjs'
 import { readPins } from '../tooling/layers/pins.mjs'
-import { checkDownloads, prepareConsumer } from './consumer-downloads.mjs'
+import { checkDownloads, checkPackages, prepareConsumer, run } from './consumer-downloads.mjs'
 import { copyLayers } from './layer-fixtures.mjs'
 
 const root = JSON.parse(readFileSync('package.json', 'utf8'))
 
-const { giget, nitro, nuxt, vue } = root.dependencies
+const { arktype, giget, nitro, nuxt, vue, zod } = root.dependencies
 const hostDependencies = { giget, nitro, nuxt, vue }
 
 const [mode, ...rest] = process.argv.slice(2)
-if (rest.length || (mode && !['--candidate', '--remote'].includes(mode))) {
-  throw new Error('Expected --candidate, --remote or no arguments for local siblings.')
+if (rest.length || (mode && !['--candidate', '--remote', '--packed'].includes(mode))) {
+  throw new Error('Expected --candidate, --remote, --packed or no arguments for local siblings.')
 }
 syncDependencies('.')
 const pins = readPins('.')
 const failures = []
 
+const packed = mode === '--packed'
+const packages = packed ? mkdtempSync(join(tmpdir(), 'gentl-packages-')) : undefined
+const tarballs = packed ? await packLayers('.', { version: '0.0.0-test.0', destination: packages }) : {}
+// Bun isolates packages by default in new workspaces. There an app only reaches what it lists itself.
+const fixtures = packed
+  ? [...layers.map(layer => ({ layer, linker: 'hoisted' })), { layer: 'ExtendedUI', linker: 'isolated' }]
+  : layers.filter(layer => !mode || layer !== 'Utilities').map(layer => ({ layer }))
+
 // Resolve packages outside the playground's module resolution tree.
-for (const [index, layer] of layers.entries()) {
-  if (mode && layer === 'Utilities') {
-    continue
-  }
+async function testConsumer({ layer, linker }) {
+  const index = layers.indexOf(layer)
+  const label = `${layer} (${[mode ?? 'local siblings', linker].filter(Boolean).join(', ')})`
   const cwd = mkdtempSync(join(tmpdir(), 'gentl-consumer-'))
   const read = path => readFileSync(join(cwd, path), 'utf8')
   const write = (path, content) => writeFileSync(join(cwd, path), content)
   try {
-    console.log(`Testing consumer of ${layer} (${mode ?? 'local siblings'})`)
-    copyLayers(cwd, layer, { topOnly: !!mode })
-    const { dependencies } = JSON.parse(read(`libs/${layer}/package.json`))
+    if (packed) {
+      write('bunfig.toml', `[install]\nlinker = "${linker}"\n`)
+    } else {
+      copyLayers(cwd, layer, { topOnly: !!mode })
+    }
+    // A package brings its own dependencies, and the host lists what it imports (here in the recipes).
+    // Sources need the host to install everything.
+    const { dependencies } = packed
+      ? { dependencies: { [packageNames[layer]]: tarballs[layer], arktype, zod } }
+      : JSON.parse(read(`libs/${layer}/package.json`))
     const devDependencies = dependencies['typescript-browser']
       ? {}
       : { 'typescript-browser': root.devDependencies['typescript-browser'] }
@@ -44,12 +58,22 @@ for (const [index, layer] of layers.entries()) {
       // The layers leave the framework to their host.
       dependencies: { ...dependencies, ...hostDependencies },
       devDependencies,
-      overrides: root.overrides,
+      overrides: {
+        ...root.overrides,
+        // The registry does not have the parents at this version
+        ...packed && Object.fromEntries(layers.slice(0, index).map(name => [packageNames[name], tarballs[name]])),
+      },
     }))
     write('nuxt.config.ts', `export default defineNuxtConfig({
-      extends: ['./libs/${layer}'],
+      extends: ['${packed ? packageNames[layer] : `./libs/${layer}`}'],
       compatibilityDate: '2026-07-06',
+      experimental: { parallelBuild: false },
     })`)
+    // As in every Nuxt app. Vue reads it to resolve the types of an installed layer's props.
+    write('tsconfig.json', JSON.stringify({
+      files: [],
+      references: ['app', 'server', 'shared', 'node'].map(name => ({ path: `./.nuxt/tsconfig.${name}.json` })),
+    }))
     mkdirSync(join(cwd, 'app'))
     write('app/utilities-config.ts', `
       export default extendUtilitiesConfig({})
@@ -102,12 +126,14 @@ for (const [index, layer] of layers.entries()) {
       `)
     }
 
-    const options = { cwd, stdio: 'inherit', env: { ...process.env, NUXT_TELEMETRY_DISABLED: '1' } }
-    execFileSync('bun', ['install', '--ignore-scripts'], options)
+    const options = { cwd, env: { ...process.env, NUXT_TELEMETRY_DISABLED: '1' } }
+    await run('bun', ['install', '--ignore-scripts'], options)
     await prepareConsumer(options, { mode, pins })
 
-    const catalogScript = mode ? checkDownloads(cwd, { layer, pins }) : 'libs/Utilities/scripts/catalog.mjs'
-    execFileSync('bun', [catalogScript], options)
+    const catalogScript = packed
+      ? checkPackages(cwd, layers.slice(0, index + 1))
+      : mode ? checkDownloads(cwd, { layer, pins }) : 'libs/Utilities/scripts/catalog.mjs'
+    await run('bun', [catalogScript], options)
     const catalog = JSON.parse(read('generated/components.json'))
     const recipeIds = catalog.recipes.map(recipe => recipe.id)
     assert.ok(recipeIds.includes('utilities/indexed-search'))
@@ -170,9 +196,9 @@ for (const [index, layer] of layers.entries()) {
         </script>
         <template><span :class="star">{{ label }} {{ delay[0] }}</span></template>
       `)
-      execFileSync('bun', ['--tsconfig-override', '.nuxt/tsconfig.app.json', 'check-config.ts'], options)
+      await run('bun', ['--tsconfig-override', '.nuxt/tsconfig.app.json', 'check-config.ts'], options)
     }
-    execFileSync(resolve('node_modules/.bin/vue-tsc'), ['--noEmit', '-p', '.nuxt/tsconfig.app.json'], options)
+    await run(resolve('node_modules/.bin/vue-tsc'), ['--noEmit', '-p', '.nuxt/tsconfig.app.json'], options)
 
     write('contract.ts', `
       import type { ExtendedDataType } from './.nuxt/data-type.type'
@@ -183,7 +209,7 @@ for (const [index, layer] of layers.entries()) {
       // @ts-expect-error The pipe belongs to the literal value.
       const invalid: ExtendedDataType = 'amount'
     `)
-    execFileSync(resolve('node_modules/.bin/tsc'), [
+    await run(resolve('node_modules/.bin/tsc'), [
       '--ignoreConfig',
       '--noEmit',
       '--skipLibCheck',
@@ -191,11 +217,33 @@ for (const [index, layer] of layers.entries()) {
       'preserve',
       'contract.ts',
     ], options)
+
+    if (packed) {
+      // An unused component is left out of the build, with its workers and lazy imports
+      write('app/app.vue', `<template>
+        <UtilitiesIndexedSearch />
+        ${index >= 1 ? '<Table :rows="[]" /><Pivot :data="[]" :items="[]" /><UiRemoteList /><UiValidatedForm />' : ''}
+        ${index >= 2 ? '<ExtendedUiKanbanFields /><MonacoEditor language="yaml" /><Wysiwyg />' : ''}
+      </template>`)
+      mkdirSync(join(cwd, 'app/components'), { recursive: true })
+      for (const { id } of catalog.recipes) {
+        const file = `${id.replace('/', '-')}.vue`
+        renameSync(join(cwd, 'app', file), join(cwd, 'app/components', file))
+      }
+      await run('bun', ['node_modules/nuxt/bin/nuxt.mjs', 'build'], options)
+    }
+    console.log(`✔ ${label}`)
   } catch (error) {
-    failures.push(`${layer}\n${error.message}`)
+    failures.push(`✘ ${label}\n${error.message}`)
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
+}
+
+await Promise.all(fixtures.map(testConsumer))
+
+if (packages) {
+  rmSync(packages, { recursive: true, force: true })
 }
 
 if (failures.length) {

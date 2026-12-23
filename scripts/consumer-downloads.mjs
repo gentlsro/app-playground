@@ -1,11 +1,24 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, join, resolve } from 'node:path'
 import process from 'node:process'
+import { promisify } from 'node:util'
 
+import { packageNames } from '../tooling/layers/pack.mjs'
 import { copyLayers } from './layer-fixtures.mjs'
+
+const exec = promisify(execFile)
+
+// Fixtures run side by side, so a command's output is only shown when it fails.
+export async function run(command, args, options) {
+  try {
+    await exec(command, args, { ...options, maxBuffer: 64 * 1024 * 1024 })
+  } catch (error) {
+    throw new Error(`${error.message}\n${error.stdout}`)
+  }
+}
 
 // Exercise giget itself with unpublished sources. Only the two expected tarball
 // URLs are served, on loopback, and the download cache lives inside the fixture.
@@ -48,14 +61,27 @@ export async function prepareConsumer(options, { mode, pins }) {
       delete env.GIGET_GITHUB_URL
     }
     env.XDG_CACHE_HOME = join(cwd, '.cache')
-    const child = spawn(process.execPath, ['node_modules/nuxt/bin/nuxt.mjs', 'prepare'], options)
-    const [code] = await once(child, 'close')
-    if (code !== 0) {
-      throw new Error(`Nuxt prepare failed in ${cwd} (exit ${code}).`)
-    }
+    await run(process.execPath, ['node_modules/nuxt/bin/nuxt.mjs', 'prepare'], options)
   } finally {
     server?.close()
   }
+}
+
+// Nuxt only warns when it cannot find a parent, then builds the app without it.
+export function checkPackages(cwd, expected) {
+  const build = join(cwd, '.nuxt')
+  const { compilerOptions: { paths } } = JSON.parse(readFileSync(join(build, 'tsconfig.app.json'), 'utf8'))
+  const dirs = expected.map(name => {
+    const { gentl } = JSON.parse(readFileSync(`packages/${name}/package.json`, 'utf8'))
+    const path = paths[`#layers/${gentl.nuxtLayer.name}`]?.[0]
+    if (!path?.endsWith(`node_modules/${packageNames[name]}`)) {
+      throw new Error(`Expected ${name} from ${packageNames[name]}, resolved ${path}.`)
+    }
+
+    return resolve(build, path)
+  })
+
+  return join(dirs[0], 'scripts/catalog.mjs')
 }
 
 export function checkDownloads(cwd, { layer, pins }) {

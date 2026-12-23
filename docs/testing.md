@@ -1353,6 +1353,26 @@ dependencies until the pins advance, then review their removal. Older UI commits
 also require `@iconify/json` for static icons. Use siblings during development
 until the published UI supports the smaller icon install.
 
+### npm packages
+
+The layers are also packed for npm as `@gentl/nuxt-utilities`, `@gentl/nuxt-ui` and `@gentl/nuxt-extended-ui`.
+[pack.mjs](../tooling/layers/pack.mjs) builds them from the three checkouts and changes only the packed copy: each
+package depends on its parent by name, docs and codemods use the npm names, and the Nuxt config and modules become
+JavaScript, which Node needs under `node_modules`. Everything else ships as source. The checkouts keep their names (`@gentl/ui`…), since workspaces link
+to them and `@gentl/ui` on npm is another library.
+
+1. Run `bun run test:consumers:packed`. It packs the current sources, installs each package in an empty app,
+   typechecks and builds it, and repeats ExtendedUI with Bun's isolated installs. Run it after changing a Nuxt module,
+   a layer's config or a dependency: a file under `node_modules` resolves imports differently from a checkout.
+2. Commit and push the layers, then run `bun run layers:pack 3.0.0-alpha.0` with the new version. All three packages
+   share it. The tarballs go to `generated/packages`, and each names the commit it was built from (`gitHead`), unless
+   that checkout has uncommitted changes.
+3. Run the publish commands it prints, in that order. A prerelease must go out with `--tag next`: npm would make it
+   `latest` otherwise. npm never accepts the same version twice, so try each command with `--dry-run` first.
+   npm asks to confirm each publish in the browser, where one confirmation can cover the next five minutes.
+4. Wait until `npm view @gentl/nuxt-extended-ui@<version>` finds the version. It takes a few minutes, and a new name shows
+   a `0.0.0-stage` placeholder first. A package's first version also becomes `latest`, whatever its tag.
+
 ## Collection benchmarks
 
 Run `bun run test:performance` from the playground root. Install Chromium once

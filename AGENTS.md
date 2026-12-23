@@ -31,7 +31,8 @@ with `bun run catalog --recipe ui/remote-list`, then add `--code` for the Vue
 source. Look up the names in `apis` for current contracts.
 Edit inherited dependencies in the first layer that declares them and run
 `bun run deps:sync`. Review removals manually. After changing Nuxt integration
-or layer dependencies, run `bun run test:consumers`. For changes to layer
+or layer dependencies, run `bun run test:consumers` and
+`bun run test:consumers:packed` (the npm packages). For changes to layer
 resolution, also run `bun run test:consumers:candidate`. See the
 [release checks](docs/testing.md#layer-release-checks) for Git pins.
 
