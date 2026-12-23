@@ -5,7 +5,7 @@ import { createResolver } from 'nuxt/kit'
 const connectedLibs = connectLibs()
 
 const { resolve } = createResolver(import.meta.url)
-const uiRevision = '41b9ce1eb01fc81ea44767a6e41113b8cadfd769'
+const uiRevision = '5b58743c84f850216df764de80156db43377642b'
 const hasLocalLayers = ['UI', 'Utilities'].every(name => existsSync(resolve(`./packages/${name}/nuxt.config.ts`)))
 const hasExtendedUI = existsSync(resolve('./packages/ExtendedUI/nuxt.config.ts'))
 
@@ -39,19 +39,15 @@ export default defineNuxtConfig({
     compatibilityVersion: 5,
   },
 
+  experimental: {
+    // @nuxt/fonts shares pending font lookups between concurrent builds. Without cached fonts (e.g. in Docker),
+    // one build can get the other's asset reference and fail with "Unable to get file name for unknown file".
+    parallelBuild: false,
+  },
+
   compatibilityDate: '2026-07-06',
 
   nitro: {
-    imports: {
-      dirsScanOptions: {
-        fileFilter: file => {
-          const allowed = ['UI', 'Utilities']
-
-          return allowed.some(allowed => file.includes(allowed))
-        },
-      },
-    },
-
     scanDirs: [
       ...connectedLibs.serverDirs,
     ],

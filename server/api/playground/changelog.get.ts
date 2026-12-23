@@ -1,6 +1,7 @@
 import type { ElementNode, Node } from 'comark'
 import { parseMarkdown } from 'comark'
 import { renderHtmlFromDocument } from 'comark/render/html'
+import { defineHandler } from 'nuxt/server'
 
 // Nitro inlines `raw:` imports as strings, so the docs ship with the build
 import changelogMarkdown from 'raw:../../../packages/UI/CHANGELOG.md'
@@ -74,7 +75,7 @@ async function renderDoc(markdown: string, docId: ChangelogDocId) {
   return renderHtmlFromDocument(document)
 }
 
-export default defineEventHandler(async () => {
+export default defineHandler(async () => {
   const [changes, upgrade] = await Promise.all([
     renderDoc(changelogMarkdown, 'changes'),
     renderDoc(migrationMarkdown, 'upgrade'),

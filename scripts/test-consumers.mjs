@@ -12,6 +12,9 @@ import { copyLayers } from './layer-fixtures.mjs'
 
 const root = JSON.parse(readFileSync('package.json', 'utf8'))
 
+const { giget, nitro, nuxt, vue } = root.dependencies
+const hostDependencies = { giget, nitro, nuxt, vue }
+
 const [mode, ...rest] = process.argv.slice(2)
 if (rest.length || (mode && !['--candidate', '--remote'].includes(mode))) {
   throw new Error('Expected --candidate, --remote or no arguments for local siblings.')
@@ -38,7 +41,8 @@ for (const [index, layer] of layers.entries()) {
     write('package.json', JSON.stringify({
       private: true,
       type: 'module',
-      dependencies: { ...dependencies, vue: root.dependencies.vue },
+      // The layers leave the framework to their host.
+      dependencies: { ...dependencies, ...hostDependencies },
       devDependencies,
       overrides: root.overrides,
     }))

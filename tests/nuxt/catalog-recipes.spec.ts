@@ -10,9 +10,9 @@ import KanbanFields from '../../packages/ExtendedUI/recipes/kanban-fields.vue'
 type CustomerResponse = { data: { id: string, label: string }[] }
 type RequestOptions = { query: { search: string }, signal: AbortSignal }
 const fetchCustomers = vi.hoisted(() => vi.fn<(options: RequestOptions) => Promise<CustomerResponse>>())
-mockNuxtImport('$fetch', () => (url: string, options: RequestOptions) => {
-  return url === '/api/customers' ? fetchCustomers(options) : globalThis.$fetch(url, options)
-})
+mockNuxtImport('$fetch', (original: typeof $fetch) => ((url: string, options: RequestOptions) => {
+  return url === '/api/customers' ? fetchCustomers(options) : original(url, options)
+}) as typeof $fetch)
 
 it('queries the same local dataset and restores all rows on clear', async ({ onTestFinished }) => {
   const example = await mountSuspended(IndexedSearch)

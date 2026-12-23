@@ -1,10 +1,11 @@
 import { parseMarkdown } from 'comark'
+import { createError, defineHandler, getQuery } from 'nuxt/server'
 
-export default defineEventHandler(async event => {
+export default defineHandler(async event => {
   const query = getQuery(event)
   const id = Number(query.id)
   if (!Number.isInteger(id) || id < 0 || id >= 200) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid row' })
+    throw createError({ status: 400, statusText: 'Invalid row' })
   }
 
   // A deterministic demo delay makes the transition from preview to body visible.

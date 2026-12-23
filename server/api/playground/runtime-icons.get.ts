@@ -1,4 +1,6 @@
-export default defineEventHandler(() => {
+import { defineHandler } from 'nuxt/server'
+
+export default defineHandler(() => {
   // These values arrive over HTTP and are intentionally outside the client
   // scan. Runtime rendering must work without adding icon names to a safelist.
   return {
