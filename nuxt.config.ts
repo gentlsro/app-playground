@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import process from 'node:process'
 import { connectLibs } from './connect-libs.ts'
 import { createResolver } from 'nuxt/kit'
 
@@ -10,6 +11,9 @@ const hasLocalLayers = ['UI', 'Utilities'].every(name => existsSync(resolve(`./p
 const hasExtendedUI = existsSync(resolve('./packages/ExtendedUI/nuxt.config.ts'))
 
 export default defineNuxtConfig({
+  // The deployed image is built with its commit as the id, and the deploy workflow waits until the site serves it
+  buildId: process.env.BUILD_ID || undefined,
+
   extends: hasExtendedUI || hasLocalLayers
     ? [
         ...(hasExtendedUI ? ['./packages/ExtendedUI'] : []),

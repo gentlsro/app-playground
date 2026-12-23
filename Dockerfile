@@ -9,6 +9,8 @@ COPY packages/Utilities/package.json ./packages/Utilities/package.json
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
+# Read by nuxt.config.ts
+ARG BUILD_ID
 RUN bun run postinstall && NODE_OPTIONS="--max-old-space-size=4096" bun run build
 
 FROM node:22-bookworm-slim AS runtime

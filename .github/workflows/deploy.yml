@@ -40,6 +40,7 @@ jobs:
           context: .
           platforms: linux/arm64
           push: true
+          build-args: BUILD_ID=${{ github.sha }}
           tags: |
             ghcr.io/gentlsro/app-playground:latest
             ghcr.io/gentlsro/app-playground:${{ github.sha }}
@@ -55,3 +56,19 @@ jobs:
         env:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_DEPLOY_URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
+
+      # When Coolify cannot pull the new image, it restarts the old one and still reports success
+      - name: Wait until the site runs this commit
+        run: |
+          for _ in {1..36}; do
+            live=$(curl -sS --max-time 10 "$SITE_URL/_nuxt/builds/latest.json" || true)
+            if [[ "$live" == *"\"$GITHUB_SHA\""* ]]; then
+              echo "$SITE_URL runs $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$SITE_URL does not run $GITHUB_SHA. Its build is: $live. Look for 'Could not pull the image' in Coolify's deployment log: the server's ghcr.io login may have expired."
+          exit 1
+        env:
+          SITE_URL: https://ui.gentl.tech
