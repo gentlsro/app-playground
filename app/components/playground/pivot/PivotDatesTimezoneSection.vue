@@ -125,6 +125,8 @@ type DateGroupingMode = 'plain-date' | 'utc-instant' | 'year-month'
 
 const mode = ref<DateGroupingMode>('plain-date')
 const displayTimeZone = useDisplayTimeZone()
+// The server's zone in the server HTML and while hydrating it, then the browser's, so both render the same text first
+const activeTimeZone = computed(() => displayTimeZone.value ?? new Intl.DateTimeFormat().resolvedOptions().timeZone)
 
 function buildDateItems(): PivotItem<OrderEvent>[] {
   const isPlainDate = mode.value === 'plain-date'
@@ -237,7 +239,7 @@ const modeHint = computed(() => {
       </div>
 
       <span class="tz-badge">
-        displayTimeZone: {{ displayTimeZone ?? 'runtime local' }}
+        Time zone: {{ activeTimeZone }}
       </span>
     </div>
 

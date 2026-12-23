@@ -1351,6 +1351,21 @@ test.describe('Table Component E2E', () => {
 })
 
 test.describe('Pivot Component E2E', () => {
+  // Two zones, so at least one differs from the zone the server renders in
+  for (const timezoneId of ['America/Los_Angeles', 'Pacific/Auckland']) {
+    test.describe(`browser in ${timezoneId}`, () => {
+      test.use({ timezoneId })
+
+      test('hydrates the server HTML without mismatches, then shows its own time zone', async ({ page }) => {
+        const collector = attachErrorCollector(page)
+        await gotoHydrated(page, '/components/pivot')
+
+        collector.assertClean()
+        await expect(page.locator('.tz-badge')).toHaveText(`Time zone: ${timezoneId}`)
+      })
+    })
+  }
+
   test('main pivot: alignment, row/cell click events, row collapse/expand, presets, export menu and isolated mode', async ({ page }) => {
     const collector = attachErrorCollector(page)
     await page.setViewportSize({ width: 1440, height: 900 })
