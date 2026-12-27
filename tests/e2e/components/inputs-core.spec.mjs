@@ -912,6 +912,63 @@ test.describe('Core Inputs & Form Components', () => {
     }
   })
 
+  test('Picker inputs: a click on any part of the field toggles the picker, focus() opens it', async ({ page }) => {
+    test.slow()
+    // (tall enough for a menu to open below its field, not over the label)
+    await page.setViewportSize({ width: 1280, height: 1100 })
+
+    for (const name of [
+      'selector',
+      'date-input',
+      'time-input',
+      'date-time-full-input',
+      'color-input',
+      'icon-input',
+      'year-month-selector',
+    ]) {
+      await gotoHydrated(page, `/components/${name}`)
+
+      const field = page.getByTestId(`demo-${name}`)
+      const control = field.locator('[data-slot="control"]').first()
+      const picker = page.locator('.floating-element:visible, .selector-menu:visible')
+      const { x, y, width, height } = await field.locator('[data-slot="border"]').first().boundingBox()
+      const label = await field.locator('label [data-slot="text"]').first().boundingBox()
+
+      const parts = {
+        control: [x + 50, y + height / 2],
+        padding: [x + 50, y + height - 2],
+        append: [x + width - 3, y + 3],
+        label: [label.x + 6, label.y + label.height / 2],
+      }
+
+      for (const [part, position] of Object.entries(parts)) {
+        await page.mouse.click(...position, { delay: 50 })
+        await expect(picker, `${name}: ${part} opens`).toHaveCount(1)
+
+        // Every count of open pickers from here on, so one that closes and opens again within a click shows
+        await page.evaluate(() => {
+          window.__opened = 0
+          window.__observer?.disconnect()
+          window.__observer = new MutationObserver(records => {
+            window.__opened += records.flatMap(record => [...record.addedNodes])
+              .filter(node => node instanceof Element && node.matches('.floating-element, .selector-menu'))
+              .length
+          })
+          window.__observer.observe(document.body, { childList: true, subtree: true })
+        })
+        await page.mouse.click(...position, { delay: 50 })
+        await expect(picker, `${name}: ${part} closes`).toHaveCount(0)
+        expect(await page.evaluate(() => window.__opened), `${name}: ${part} stays closed`).toBe(0)
+      }
+
+      await control.evaluate(element => {
+        element.blur()
+        element.focus()
+      })
+      await expect(picker, `${name}: focus() opens`).toHaveCount(1)
+    }
+  })
+
   test('Field: click, placeholder, layouts, disabled accessibility guard, and interactive sections', async ({ page }) => {
     const guards = attachRuntimeGuards(page)
 
