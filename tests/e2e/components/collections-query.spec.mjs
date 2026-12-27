@@ -246,6 +246,38 @@ test.describe('Collections & Query Components (Batch 2)', () => {
       }
     })
 
+    test('a press on the field around the control closes the open menu for good', async ({ page }) => {
+      await gotoHydrated(page, '/components/selector')
+
+      const field = page.getByTestId('demo-selector')
+      const control = field.locator('[data-slot="control"]').first()
+      const border = field.locator('[data-slot="border"]').first()
+      const menu = page.locator('[data-cy="drop-down-list"]')
+
+      // Every state the field goes through, so a menu that closes and opens again within one click shows
+      await field.evaluate(el => {
+        window.__selectorStates = []
+        new MutationObserver(() => window.__selectorStates.push(el.dataset.state))
+          .observe(el, { attributes: true, attributeFilter: ['data-state'] })
+      })
+
+      for (const preset of ['single', 'multi', 'no-search']) {
+        await page.getByTestId(`preset-${preset}`).click()
+
+        for (const [part, fromRight] of [['bottom padding', false], ['append', true]]) {
+          await control.click()
+          await expect(menu.first()).toBeVisible()
+
+          const { x, y, width, height } = await border.boundingBox()
+          await page.evaluate(() => window.__selectorStates = [])
+          await page.mouse.click(fromRight ? x + width - 6 : x + 30, y + height - 3, { delay: 60 })
+
+          await expect(menu, `${preset}: ${part}`).toHaveCount(0)
+          expect(await page.evaluate(() => window.__selectorStates), `${preset}: ${part}`).toEqual(['closed'])
+        }
+      }
+    })
+
     test('handles maxChipsRows without 2-row clipping, useScroller, async loadData paging, creatable options, and grouped options', async ({ page }) => {
       const tracker = trackErrors(page)
 
