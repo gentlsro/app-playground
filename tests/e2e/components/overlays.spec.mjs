@@ -979,6 +979,65 @@ test.describe('Gentl UI Overlay & Notification Components', () => {
         guard.dispose()
       }
     })
+
+    test('a side placement short of room keeps its width, and never flickers over its trigger', async ({ page }) => {
+      const title = 'For each place, when cancelled after the cancellation deadline. The guest agrees to it on cancelling.'
+      const bubble = page.locator('[data-slot="tooltip"]')
+      const trigger = page.getByTestId('demo-tooltip-trigger')
+
+      await page.setViewportSize({ width: 1280, height: 800 })
+
+      // Whether a bubble squeezed to the room left also flips is down to subpixels, so several are tried
+      const cases = [
+        ...[188, 188.4, 188.8, 188.93, 60.8].map(room => ({ placement: 'right', landed: 'left', room })),
+        ...[188, 188.4, 60, 60.25].map(room => ({ placement: 'left', landed: 'right', room })),
+      ]
+
+      let shown
+      for (const { placement, landed, room } of cases) {
+        if (shown !== placement) {
+          await gotoHydrated(page, `/components/tooltip?placement=${placement}&description=&title=${encodeURIComponent(title)}`)
+          shown = placement
+        }
+
+        await page.mouse.move(640, 790)
+        await expect(bubble).toBeHidden()
+
+        // A small icon, like a field label's hint
+        await trigger.evaluate((el, { placement, room }) => {
+          Object.assign(el.style, {
+            position: 'fixed',
+            top: '400.3px',
+            width: '14px',
+            minWidth: '0',
+            height: '14px',
+            minHeight: '0',
+            padding: '0',
+            overflow: 'hidden',
+            zIndex: '999',
+            [placement]: `${room}px`,
+          })
+          window.tooltipEnters = 0
+          el.onpointerenter = () => {
+            window.tooltipEnters += 1
+          }
+        }, { placement, room })
+
+        const box = await trigger.boundingBox()
+        await page.mouse.move(box.x + 7, box.y + 7)
+        await expect(bubble).toBeVisible()
+        await expect(bubble).toHaveCSS('pointer-events', 'none')
+        // Long enough for the loop (about 30 ms a turn) to show
+        await page.waitForTimeout(250)
+
+        const label = `${placement}, ${room}px of room`
+        expect(await page.evaluate(() => window.tooltipEnters), label).toBe(1)
+        await expect(bubble, label).toHaveAttribute('data-side', landed)
+        const bubbleBox = await bubble.boundingBox()
+        expect(bubbleBox.width, label).toBeGreaterThan(240)
+        expect(bubbleBox.x >= box.x + box.width || bubbleBox.x + bubbleBox.width <= box.x, `${label}: off its trigger`).toBe(true)
+      }
+    })
   })
 
   // =========================================================================
