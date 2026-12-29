@@ -1,9 +1,27 @@
-import { defineVitestConfig } from '@nuxt/test-utils/config'
-import { configDefaults } from 'vitest/config'
+import { defineVitestProject } from '@nuxt/test-utils/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-export default defineVitestConfig({
+// These specs call `vi.resetModules()`, which also resets inlined packages: the component under test would get
+// a second Vue and Pinia next to the mounted app's. They run with Node's own copies, which a reset leaves alone.
+const MODULE_RESET_SPECS = 'packages/UI/test/nuxt/lazy/**/*.test.ts'
+
+const nuxtEnvironment = {
+  environment: 'nuxt',
+  environmentOptions: {
+    nuxt: {
+      dotenv: {
+        fileName: '.env',
+      },
+    },
+  },
+  // A cold Nuxt app compiles the layer/plugin graph before the tests run.
+  // Its beforeAll bootstrap can exceed 30s; assertions keep their normal timeout.
+  hookTimeout: 60000,
+} as const
+
+const mainProject = defineVitestProject({
   // Let Nuxt and Vue compile the actual catalog snippets as consumer SFCs.
   plugins: [{
     name: 'catalog-examples',
@@ -69,22 +87,27 @@ defineExpose({ open })
     },
   },
   test: {
-    // A cold Nuxt app compiles the layer/plugin graph before the tests run.
-    // Its beforeAll bootstrap can exceed 30s; assertions keep their normal timeout.
-    maxWorkers: 2,
-    hookTimeout: 60000,
+    ...nuxtEnvironment,
+    name: 'main',
     // Inline Vue consumers so Node/CJS cannot create a second reactivity graph.
     server: {
       deps: { inline: [/\/(?:vue|vue-demi|pinia|@vue|@vueuse|@tiptap\/vue-3)\//] },
     },
-    exclude: [...configDefaults.exclude, '.cache/**', 'tests/e2e/**', 'tooling/**'],
-    environment: 'nuxt',
-    environmentOptions: {
-      nuxt: {
-        dotenv: {
-          fileName: '.env',
-        },
-      },
-    },
+    exclude: [...configDefaults.exclude, '.cache/**', 'tests/e2e/**', 'tooling/**', MODULE_RESET_SPECS],
   },
 })
+
+const moduleResetProject = defineVitestProject({
+  test: {
+    ...nuxtEnvironment,
+    name: 'module-reset',
+    include: [MODULE_RESET_SPECS],
+  },
+})
+
+export default defineConfig(async () => ({
+  test: {
+    maxWorkers: 2,
+    projects: await Promise.all([mainProject, moduleResetProject]),
+  },
+}))
