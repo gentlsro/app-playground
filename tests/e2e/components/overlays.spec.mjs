@@ -336,6 +336,49 @@ test.describe('Gentl UI Overlay & Notification Components', () => {
         guard.dispose()
       }
     })
+
+    test('Tab in a List moves the focus in a dialog and closes only a menu or a Selector inside it', async ({ page }) => {
+      const guard = attachRuntimeGuards(page)
+
+      try {
+        await gotoHydrated(page, '/components/dialog')
+        await page.getByRole('button', { name: 'Choose regions' }).click()
+        const dialog = page.locator('dialog[open]', { hasText: 'Deployment regions' })
+        await expect(dialog).toBeVisible()
+        const search = dialog.locator('input').first()
+
+        for (const key of ['Tab', 'Shift+Tab']) {
+          await search.click()
+          await expect(search).toBeFocused()
+          await page.keyboard.press(key)
+          await expect(search).not.toBeFocused()
+          expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true)
+          await expect(dialog).toBeVisible()
+
+          // A menu with a List
+          await dialog.getByRole('button', { name: 'Fallback regions' }).click()
+          const menu = page.locator('[data-slot="menu"]')
+          await expect(menu).toBeVisible()
+          await menu.locator('input').click()
+          await page.keyboard.press(key)
+          await expect(menu).toBeHidden()
+          await expect(dialog).toBeVisible()
+
+          // A Selector
+          await dialog.getByText('EU Central (Frankfurt)').last().click()
+          const options = page.getByRole('listbox').filter({ hasText: 'US East (Virginia)' }).last()
+          await expect(page.locator('[data-cy="drop-down-list"]:visible, .selector-menu:visible').first()).toBeVisible()
+          await expect(options).toBeVisible()
+          await page.keyboard.press(key)
+          await expect(page.locator('[data-cy="drop-down-list"]:visible, .selector-menu:visible')).toHaveCount(0)
+          await expect(dialog).toBeVisible()
+        }
+
+        guard.assertClean()
+      } finally {
+        guard.dispose()
+      }
+    })
   })
 
   // =========================================================================

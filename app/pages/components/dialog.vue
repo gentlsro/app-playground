@@ -30,6 +30,7 @@ const sectionLinks = [
   { id: 'directory', title: 'Team directory' },
   { id: 'stacking', title: 'Nested dialogs & menu' },
   { id: 'form-and-scroll', title: 'Scrollable form' },
+  { id: 'list', title: 'List in a dialog' },
 ]
 
 // Section 1: Nested dialogs & menu stacking
@@ -45,6 +46,8 @@ const stackMenuActions = [
 
 // Section 2: Scrollable form with sticky header/footer
 const scrollDialogOpen = ref(false)
+const listDialogOpen = ref(false)
+const listRegion = ref('eu-central')
 const releaseForm = reactive({
   version: 'v2.8.0',
   owner: 'ops@gentl.dev',
@@ -481,6 +484,68 @@ function handleReleaseSubmit() {
               />
             </div>
           </form>
+        </Dialog>
+      </PlaygroundSection>
+
+      <PlaygroundSection
+        id="list"
+        title="List in a dialog"
+        description="Tab in the list's search moves the focus and the dialog stays open. In the Selector and the menu, Tab closes only that popup."
+      >
+        <div class="section-row">
+          <Btn
+            label="Choose regions"
+            preset="LAUNCH"
+            size="sm"
+            outlined
+            no-uppercase
+            @click="listDialogOpen = true"
+          />
+        </div>
+
+        <Dialog
+          v-model="listDialogOpen"
+          title="Deployment regions"
+        >
+          <div class="stack-dialog-body">
+            <List
+              :items="regionOptions"
+              item-key="id"
+              item-label="label"
+              class="h-52"
+            />
+
+            <div class="stack-controls-row">
+              <Selector
+                v-model="listRegion"
+                label="Primary region"
+                :options="regionOptions"
+                option-key="id"
+                option-label="label"
+                emit-key
+                size="sm"
+              />
+
+              <Menu placement="bottom-start">
+                <template #trigger="{ props: menuTriggerProps }">
+                  <Btn
+                    v-bind="menuTriggerProps"
+                    label="Fallback regions"
+                    size="sm"
+                    outlined
+                    no-uppercase
+                  />
+                </template>
+
+                <List
+                  :items="regionOptions"
+                  item-key="id"
+                  item-label="label"
+                  class="h-52 w-64"
+                />
+              </Menu>
+            </div>
+          </div>
         </Dialog>
       </PlaygroundSection>
     </template>

@@ -857,6 +857,32 @@ test.describe('Table Component E2E', () => {
     expect(box).toEqual({ position: 'absolute', inside: true })
     expect(await value.evaluate(el => el.getBoundingClientRect().width)).toBe(width)
 
+    // The table has one, which follows the pointer; on a right-aligned number it sits on the left
+    const salary = table.locator('.tr[data-view="row"]').nth(2).locator('.td[data-field="salary"]')
+    await salary.hover()
+    await expect(table.locator('.copy-btn')).toHaveCount(1)
+    await expect(salary.locator('.copy-btn')).toBeVisible()
+    const offsets = await salary.locator('.copy-btn').evaluate(el => {
+      const btn = el.getBoundingClientRect()
+      const td = el.closest('.td').getBoundingClientRect()
+
+      return { left: btn.left - td.left, right: td.right - btn.right }
+    })
+    expect(offsets.left).toBeLessThan(offsets.right)
+
+    // It copies the value as shown and turns into a checkmark
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    const text = (await salary.textContent()).trim()
+    await salary.locator('.copy-btn').click()
+    await expect(salary.locator('.copy-btn')).toHaveAttribute('data-state', 'copied')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text)
+
+    // The next cell gets a fresh one, also after the rows were replaced
+    await cell.hover()
+    await expect(cell.locator('.copy-btn')).toHaveAttribute('data-state', 'idle')
+    await table.locator('.th[data-column="department"]').hover()
+    await expect(cell.locator('.copy-btn')).toBeHidden()
+
     collector.assertClean()
   })
 
