@@ -914,6 +914,45 @@ test.describe('Collections & Query Components (Batch 2)', () => {
         tracker.dispose()
       }
     })
+
+    test('a drop between two rows or in the indent goes to the nearest row, below the rows to the root', async ({ page }) => {
+      await gotoHydrated(page, '/components/tree')
+      const section = page.locator('#selection-and-dnd')
+      const tree = section.locator('[data-slot="tree"]').first()
+      const lastLog = section.locator('.log-item').first()
+      const getBox = label => tree.locator('.tree-node', { hasText: label }).first().boundingBox()
+
+      const drag = async (label, getTarget) => {
+        await section.getByRole('button', { name: 'Reset tree' }).click()
+        await expect(lastLog).toContainText('Reset project tree')
+        await section.scrollIntoViewIfNeeded()
+        const from = await getBox(label)
+        await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+        await page.mouse.down()
+        const target = await getTarget()
+        await page.mouse.move(target.x, target.y, { steps: 12 })
+        await page.mouse.up()
+      }
+
+      // The indent beside a nested folder
+      await drag('Btn.vue', async () => {
+        const [row, scroller] = [await getBox('composables'), await tree.locator('[data-slot="virtual-scroller"]').boundingBox()]
+        expect(row.x - scroller.x).toBeGreaterThan(6)
+
+        return { x: scroller.x + 3, y: row.y + row.height / 2 }
+      })
+      await expect(lastLog).toContainText('Moved "Btn.vue" -> composables')
+
+      // The empty area below the last row. The tree's folders are closed, so that there is one
+      await section.getByRole('button', { name: 'Reset tree' }).click()
+      await tree.locator('[role="treeitem"]', { hasText: 'src' }).locator('[data-slot="collapse-btn"], button').first().click()
+      const [docs, last] = [await getBox('architecture.md'), await getBox('README.md')]
+      await page.mouse.move(docs.x + docs.width / 2, docs.y + docs.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(last.x + last.width / 2, last.y + last.height + 40, { steps: 12 })
+      await page.mouse.up()
+      await expect(lastLog).toContainText('Moved "architecture.md" -> root')
+    })
   })
 
   test.describe('TreeDms', () => {
