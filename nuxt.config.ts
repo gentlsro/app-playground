@@ -6,7 +6,7 @@ import { createResolver } from 'nuxt/kit'
 const connectedLibs = connectLibs()
 
 const { resolve } = createResolver(import.meta.url)
-const uiRevision = 'f1acbe4576f904f12b82959d2a75e91e33e54d9c'
+const uiRevision = 'f32d8415ff5ab1e010450f882eac414268717ce0'
 const hasLocalLayers = ['UI', 'Utilities'].every(name => existsSync(resolve(`./packages/${name}/nuxt.config.ts`)))
 const hasExtendedUI = existsSync(resolve('./packages/ExtendedUI/nuxt.config.ts'))
 
