@@ -213,7 +213,7 @@ test.describe('EventCalendar', () => {
 
     // Three days, weekends included, 12h from midnight
     await gotoHydrated(page, `${PATH}?preset=twelve-hour`)
-    await expect(event(demo(page), 'standup')).toHaveAttribute('aria-label', 'Standup, Monday, March 9, 9:00 AM–9:30 AM')
+    await expect(event(demo(page), 'standup')).toHaveAttribute('aria-label', 'Standup, Monday, March 9, 9:00–9:30 AM')
     await expect(demo(page).locator('[data-slot="time"]')).toHaveCount(24)
 
     // An event past midnight is a bar in the all-day lane, moved by whole days
@@ -455,7 +455,7 @@ test.describe('EventCalendar', () => {
     await expect(summary.locator('[data-slot="event"]', { hasText: 'Ship pricing' })).toContainText('13:00–16:00')
 
     await page.getByTestId('summary-format').getByText('12h').click()
-    await expect(summary.locator('[data-slot="event"]', { hasText: 'Ship pricing' })).toContainText('1:00 PM–4:00 PM')
+    await expect(summary.locator('[data-slot="event"]', { hasText: 'Ship pricing' })).toContainText('1:00–4:00 PM')
   })
 
   test('bookings without overlaps refuse a move into a neighbour', async ({ page }) => {
