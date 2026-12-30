@@ -167,11 +167,11 @@ async function testConsumer({ layer, linker }) {
     assert.equal(existsSync(join(cwd, 'eslint.config.mjs')), false)
     assert.equal(existsSync(join(cwd, '.nuxt/eslint.config.mjs')), false)
     assert.doesNotMatch(read('.nuxt/imports.d.ts'), /@nuxt\/scripts\//)
-    const components = read('.nuxt/components.d.ts')
+    const components = read('.nuxt/types/components.d.ts')
     assert.match(read('.nuxt/imports.d.ts'), /\buseSearching\b/)
-    assert.equal(components.includes('export const Checkbox:'), index >= 1)
-    assert.equal(components.includes('export const Wysiwyg:'), index >= 2)
-    assert.doesNotMatch(components, /export const (CheckboxPropsType|BadgeTheme):/)
+    assert.equal(/^\s+Checkbox: /m.test(components), index >= 1)
+    assert.equal(/^\s+Wysiwyg: /m.test(components), index >= 2)
+    assert.doesNotMatch(components, /^\s+(CheckboxPropsType|BadgeTheme): /m)
     if (index >= 1) {
       write('check-config.ts', `
         import assert from 'node:assert/strict'
