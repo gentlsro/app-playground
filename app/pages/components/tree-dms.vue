@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ITreeDmsError } from '#layers/ui/app/components/TreeDms/types/tree-dms-props.type'
 import type { PlaygroundControl, PlaygroundPreset } from '~/types/playground.type'
 import { PLAYGROUND_COMPONENTS } from '~/constants/playground-registry.constant'
 
@@ -354,10 +355,12 @@ async function simulateCrudServer(action: string) {
   await new Promise(resolve => setTimeout(resolve, 220))
 
   if (refuseCrudMutations.value) {
-    const message = `Server refused: ${action}`
-    pushCrudLog(message)
-    throw new Error(message)
+    throw new Error(`Server refused: ${action}`)
   }
+}
+
+function handleCrudError({ error }: ITreeDmsError) {
+  pushCrudLog(error instanceof Error ? error.message : String(error))
 }
 
 const crudModifiers = {
@@ -706,6 +709,7 @@ function resetMultiDms() {
               :context-menu-config="crudContextMenuConfig"
               :modifiers="crudModifiers"
               :tree-props="crudTreeProps"
+              @error="handleCrudError"
             >
               <template #context-menu-item="{ node }">
                 <div class="ctx-header">
